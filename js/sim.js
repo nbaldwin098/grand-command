@@ -5,7 +5,12 @@ import { allied, atWar } from './relations.js';
 import { declareWar } from './diplomacy.js';
 import { spawn, addTroops, combat, occupy, moveArmies } from './military.js';
 import { updateWar } from './diplomacy.js';
-import { tickEconomy } from './economy.js';
+import { tickEconomy, initBudget, setTarget } from './economy.js';
+import { initPolitics, tickPolitics, recalcPolitics } from './politics.js';
+import { initNukes, tickNukes } from './nuclear.js';
+import { initAir, tickAir } from './airforce.js';
+import { initMissiles, tickMissiles } from './missiles.js';
+import { initMarket, tickMarket } from './market.js';
 import { tickResearch } from './research.js';
 import { recalcMods, TBY } from './research.js';
 import { neighNations } from './map.js';
@@ -38,10 +43,12 @@ export function newGame(me, opts = {}) {
   for (const n of S.NA) {
     n.alive = !n.absent;
     n.treasury = n.daily * 0.3 * 25;
-    n.pp = 150; n.tax = 30; n.intr = 5; n.def = 40; n.infra = 30; n.emp = 40;
+    n.pp = 120;
     n.unrest = 15; n.growth = 2; n.jobless = 10; n.infl = 3; n.gi = 1;
     n.techs = {}; n.slots = [null, null]; n.rp = 80; n.casualties = 0; n.pop = n.pop0;
     recalcMods(n); n.ai = n.id !== me; n.al = -1; n.hist = { str: [n.A0], man: [] }; n.autoRec = 0;
+    n.warEx = 0; n.free = n.free0 != null ? n.free0 : (n.free0 = n.free);
+    initBudget(n); initPolitics(n);
   }
   S.ALS.forEach((a, ai) => a.members.forEach((i) => { S.NA[i].al = ai; }));
   for (const n of S.NA) {
@@ -60,6 +67,8 @@ export function newGame(me, opts = {}) {
     }
   }
   seedNavies();
+  G.votes = []; G.justify = [];
+  initNukes(); initAir(); initMissiles(); initMarket();
   if (!opts.quiet) {
     let tries = 0, made = 0;
     const meAl = S.NA[me] ? S.NA[me].al : -2;
@@ -85,19 +94,31 @@ export function dayTick() {
   for (const n of NA) {
     if (!n.alive) continue;
     tickEconomy(n);
-    if (n.treasury < 0 && n.army > 0) for (const a of G.armies) if (a.o === n.id) a.str *= 0.995;
-    if (n.defD > 0 && n.army < n.A0 * 1.6 && n.cap >= 0 && P[n.cap].ctrl === n.id) {
-      const add = n.defD * 0.9 / n.recCost;
-      n.autoRec = (n.autoRec || 0) + add;
-      if (n.autoRec >= 1) { const k2 = Math.floor(n.autoRec); n.autoRec -= k2; addTroops(n.id, n.cap, k2); }
-    }
+    if (n.autoRec >= 1 && n.cap >= 0 && P[n.cap].ctrl === n.id) { const k2 = Math.floor(n.autoRec); n.autoRec -= k2; addTroops(n.id, n.cap, k2); }
+    const pmsg = tickPolitics(n);
+    if (pmsg && n.id === G.me) S.onToast && S.onToast(pmsg);
+    if (n.defD > 0 && n.def > 100 && n.army < n.A0 * 1.6 && n.cap >= 0 && P[n.cap].ctrl === n.id) n.autoRec = (n.autoRec || 0) + (n.def - 100) * 0.0004 * n.A0 / 10;
     const done = tickResearch(n);
     if (done && n.id === G.me) { S.onNews && S.onNews(`Research complete: <b>${done.name}</b>`); SFX.ok(); }
-    if (n.unrest > 85 && S.R() < 0.02) {
-      n.unrest -= 25; n.pp -= 40;
-      if (n.id === G.me) S.onNews && S.onNews(`<b>Coup attempt</b> in ${n.name}! Unrest is dangerously high.`);
-    }
   }
+  // Parliament votes on budget changes
+  for (const v of G.votes.slice()) {
+    if (G.day < v.day) continue;
+    G.votes.splice(G.votes.indexOf(v), 1);
+    const n = NA[v.o]; if (!n.alive) continue;
+    const pass = S.R() * 100 < v.yes;
+    if (pass) setTarget(n, v.k, v.val);
+    if (v.o === G.me) S.onToast && S.onToast(`Parliament ${pass ? 'passed' : 'rejected'} the ${v.k === 'tax' ? 'tax' : v.k === 'intr' ? 'interest rate' : v.k} change (${Math.round(v.yes)}% expected yes).`, pass);
+  }
+  // War justifications
+  for (const j of G.justify.slice()) {
+    if (G.day < j.day) continue;
+    G.justify.splice(G.justify.indexOf(j), 1);
+    NA[j.a].justify[j.b] = true;
+    if (j.a === G.me) S.onToast && S.onToast(`War on ${NA[j.b].name} is justified. You can now declare war without the unjustified-war penalty.`, true);
+  }
+  tickNukes(); tickAir(); tickMissiles(); tickMarket();
+  if (G.over) return;
   combat(); occupy(); seaCombat();
   for (const w of G.wars) updateWar(w);
   for (const w of G.wars.slice()) aiWar(w);

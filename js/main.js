@@ -5,6 +5,8 @@ import { buildWorld } from './map.js';
 import { newGame, dayTick, stepDay } from './sim.js';
 import { moveArmies } from './military.js';
 import { moveShips } from './navy.js';
+import { moveWings } from './airforce.js';
+import { moveMissiles } from './missiles.js';
 import { econ, powerOf, powerRank } from './economy.js';
 import { declareWar, makePeace, warOf, frontInfo } from './diplomacy.js';
 import { spawn, orderMove, armyStr } from './military.js';
@@ -13,12 +15,17 @@ import {
   initColors, paintAll, paintFront, paintProvs, updateLabels, render,
   resize, worldFit, uiPad, zoomAt, clampCam, focusNation, camTo, w2s,
 } from './render.js';
-import { news, hudUpdate } from './ui/hud.js';
-import { openModal, closeModal, renderModal, showEnd, checkEvents, selUpdate, actAll, selectProv, selectArmies } from './ui/modals.js';
+import { news, hudUpdate, toast } from './ui/hud.js';
+import { formAlliance as fa } from './diplomacy.js';
+import { openModal, closeModal, renderModal, showEnd, showNukeEnd, checkEvents, selUpdate, actAll, selectProv, selectArmies } from './ui/modals.js';
 import { bindInput, startGame, toPick, pickNation, onTap, provAt, wireUi } from './ui/input.js';
 
 S.onNews = news;
 S.onEnd = showEnd;
+S.onToast = (h, good) => toast(h, good);
+S.onNuke = (by, t) => { closeModal(true); showNukeEnd(by, t); };
+S.onWarHook = (a, b, why) => declareWar(a, b, false, null, { reason: why });
+S.onAllyHook = (a, b) => fa(a, b);
 
 let last = performance.now(), lastHud = 0, acc = 0;
 window.__gcFrames = 0;
@@ -37,8 +44,8 @@ function frame(now) {
   last = now;
   const G = S.G;
   if (G && G.phase === 'play' && !G.paused && !G.mpause && !G.over) {
-    const dd = dt * G.speed;
-    moveArmies(dd); moveShips(dd);
+    const dd = dt * G.speed / 3; // 1x = 3 real seconds per game day
+    moveArmies(dd); moveShips(dd); moveWings(dd); moveMissiles(dd);
     acc += dd; G.tod = acc % 1;
     let g = 0;
     while (acc >= 1 && g++ < 3) { acc -= 1; G.tod = acc % 1; dayTick(); afterDay(); }
@@ -100,6 +107,7 @@ window.__GC = {
   declareWar, makePeace, spawn, orderMove, render, selectProv, selectArmies,
   armyStr, warOf, renderModal, dayTick, paintAll, pickNation, worldFit,
   uiPad, zoomAt, clampCam, frontInfo, powerOf, powerRank, afterDay,
+  S, step() { stepDay(); afterDay(); },
   get fps() { return window.__gcLastMs; },
   stopCam() { S.camT = null; },
   setCam(x, y, s) { S.cam.x = x; S.cam.y = y; if (s != null) S.cam.s = s; S.camT = null; clampCam(); },

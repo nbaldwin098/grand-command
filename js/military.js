@@ -1,4 +1,5 @@
 // Armies: pathfinding, movement, land combat, occupation.
+import { airBonus } from './airforce.js';
 import { S, CELL } from './state.js';
 import { hyp, lerp, th } from './util.js';
 import { TERR_MOD } from './catalog.js';
@@ -26,7 +27,6 @@ export function recruit(o, at, str) {
   const n = S.NA[o], p = S.P[at];
   if (p.ctrl !== o || p.owner !== o) return false;
   const cost = str * n.recCost;
-  if (n.treasury < cost) return false;
   n.treasury -= cost;
   addTroops(o, at, str);
   return true;
@@ -147,7 +147,7 @@ export function combat() {
       const tot = foes.reduce((s, b) => s + b.str, 0);
       const m = NA[a.o].mod;
       const isDef = allied(a.o, p.ctrl) || allied(a.o, p.owner);
-      const base = a.str * 0.12 * (1 + m.atk) * (0.75 + R() * 0.5);
+      const base = a.str * 0.12 * (1 + m.atk + airBonus(a.o, pid)) * (0.75 + R() * 0.5);
       for (const b of foes) {
         const mb = NA[b.o].mod, share = b.str / tot;
         const dm = base * share * (isDef ? 1.1 : 1) / (1 + (allied(b.o, p.ctrl) ? mb.def + 0.15 : mb.def));

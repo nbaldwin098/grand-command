@@ -3,7 +3,10 @@ import { S } from './state.js';
 import { allied, atWar } from './relations.js';
 import { declareWar, formAlliance, makePeace, warOf, warScore, demandCost, applyBetrayal } from './diplomacy.js';
 import { armyStr, armyStrAt, alliesStr, recruit, dijkstraAll, pathTo, addTroops } from './military.js';
-import { econ } from './economy.js';
+import { econ, setTarget } from './economy.js';
+import { isNuclear } from './nuclear.js';
+import { aiAir, buildWing, wingsOf } from './airforce.js';
+import { aiMissiles, buyMissiles } from './missiles.js';
 import { nextTech, startTech, techCost } from './research.js';
 import { neighNations } from './map.js';
 import { buildShip, orderShip, loadArmy, unloadShip, carrierStrike, portsOf, SHIPS, myShips } from './navy.js';
@@ -141,9 +144,13 @@ function aiNavy(n, wars) {
 export function aiThink(n) {
   const G = S.G, P = S.P, NA = S.NA, N = S.N, R = S.R;
   econ(n);
-  if (n.netD < 0 && n.treasury < n.daily * 0.3 * 8) n.tax = Math.min(55, n.tax + 3);
-  else if (n.treasury > n.daily * 0.3 * 40 && n.tax > 20) n.tax -= 1;
-  if (n.unrest > 55 && n.tax > 20) n.tax -= 2;
+  // Budget: raise taxes when broke, cut them when rich or restless; more defence in wartime.
+  const tt = n.tgt.tax;
+  if (n.netD < 0 && n.treasury < n.daily * 0.3 * 8 && tt < n.tax0 + 8) setTarget(n, 'tax', tt + 1);
+  else if ((n.treasury > n.daily * 0.3 * 40 || n.unrest > 55) && tt > n.tax0 - 4) setTarget(n, 'tax', tt - 1);
+  const atWarNow = G.wars.some((w) => w.a === n.id || w.b === n.id);
+  if (atWarNow && n.tgt.def < 140 && n.netD > 0) setTarget(n, 'def', n.tgt.def + 10);
+  else if (!atWarNow && n.tgt.def > 100 && R() < 0.2) setTarget(n, 'def', n.tgt.def - 10);
   for (let s = 0; s < 2; s++) {
     if (!n.slots[s] && R() < 0.3) {
       const t = nextTech(n);
@@ -175,6 +182,8 @@ export function aiThink(n) {
   if (!wars.length && G.wars.length < 18 && G.day > 25 && R() < 0.011 * n.aggr && n.army >= 3) {
     const cands = neighNations(n.id).filter((b) => {
       if (!NA[b].alive || allied(n.id, b) || S.NAP[n.id * N + b]) return false;
+      // Nuclear deterrence: almost nobody attacks a nuclear power.
+      if (isNuclear(NA[b]) && R() > (isNuclear(n) ? 0.08 : 0.02)) return false;
       if (b === G.me) return G.day > 120 && R() < 0.3;
       return true;
     });
@@ -204,4 +213,8 @@ export function aiThink(n) {
   }
   aiArmies(n, wars);
   aiNavy(n, wars);
+  aiAir(n, wars);
+  aiMissiles(n, wars);
+  if (wars.length && n.treasury > n.recCost * 10 && wingsOf(n.id).length < Math.max(1, n.A0 / 25) && R() < 0.1) buildWing(n.id);
+  if (wars.length && n.missiles < 3 && n.treasury > n.recCost * 6 && R() < 0.1) buyMissiles(n.id, 2);
 }

@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import { $, $$, fmtM } from '../util.js';
 import { econ, unrestLabel, ppRate } from '../economy.js';
 import { armyStr } from '../military.js';
-import { dateStr } from '../sim.js';
+import { dateStr, timeStr } from '../sim.js';
 import { barH } from '../render.js';
 
 export const IC = {
@@ -14,13 +14,14 @@ export const IC = {
   res: '<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a2 2 0 01-1.8 3H6.8A2 2 0 015 18l5-9V4H9zm1.2 12l-2.2 4h8l-2.2-4z"/></svg>',
   inf: '<svg viewBox="0 0 24 24"><path d="M5 2h2v20H5zm3 1h12l-3 5 3 5H8z"/></svg>',
   set: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.5 7.5 0 000-1.88l2.03-1.58-1.92-3.32-2.39.96a7.6 7.6 0 00-1.63-.94L14.5 3h-5l-.73 2.18c-.58.22-1.13.53-1.63.94l-2.39-.96L3 9.48l2.03 1.58a7.5 7.5 0 000 1.88L3 14.52l1.92 3.32 2.39-.96c.5.41 1.05.72 1.63.94L9.5 21h5l.73-2.18c.58-.22 1.13-.53 1.63-.94l2.39.96 1.92-3.32-2.03-1.58zM12 15.5A3.5 3.5 0 1112 8.5a3.5 3.5 0 010 7z"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><path d="M3 10h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',
 };
 
 export const NAV = [
   ['eco', 'Economy'], ['pol', 'Politics'], ['mil', 'Military'],
   ['dip', 'Diplomacy'], ['res', 'Research'], ['inf', 'Country info'],
-  ['set', 'Settings'],
+  ['more', 'More'],
 ];
 
 export const flag = (n) => `<span class="fl" style="background:${typeof n === 'number' ? S.NA[n].hex : n}"></span>`;
@@ -32,8 +33,12 @@ export function news(h) {
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => e.remove(), 7000);
 }
-export function toast(h) {
-  const e = $('#toast'); e.innerHTML = h; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
+// Toast stack (green bar = good news).
+export function toast(h, good) {
+  const box = $('#toasts'); if (!box) return;
+  const e = document.createElement('div'); e.className = 'tst' + (good ? ' good' : ''); e.innerHTML = h; box.appendChild(e);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => e.remove(), 5000);
 }
 
 export function buildNav() {
@@ -45,7 +50,7 @@ export function navBadges() {
   if (!G || G.phase !== 'play') return;
   const n = S.NA[G.me];
   const dips = G.wars.filter((w) => w.a === G.me || w.b === G.me).length;
-  const marks = { dip: dips, pol: n.unrest >= 55 ? 1 : 0, res: (n.slots.some((s) => !s) && n.rp >= 30) ? 1 : 0 };
+  const marks = { dip: dips, pol: (n.unrest >= 50 || n.demand) ? 1 : 0, res: (n.slots.some((s) => !s) && n.rp >= 30) ? 1 : 0, mil: n.nuke && n.nuke.st === 'prog' ? 1 : 0, more: G.events.length ? 1 : 0 };
   $$('#nav button').forEach((b) => {
     const k = b.dataset.m;
     b.classList.toggle('on', !!(M && M.id === k));
@@ -85,9 +90,10 @@ export function hudUpdate() {
   econ(n);
   const tr = $('#b-tr'), pp = $('#b-pp'), dt = $('#b-date');
   if (!tr) return;
-  tr.innerHTML = fmtM(n.treasury) + ` <span class="${n.netD >= 0 ? 'pos' : 'neg'}" style="font-size:12px">${n.netD >= 0 ? '+' : ''}${fmtM(n.netD)}</span>`;
+  tr.className = n.treasury < 0 ? 'neg' : '';
+  tr.innerHTML = (n.treasury < 0 ? '−' + fmtM(-n.treasury) + ' <small style="display:inline">debt</small>' : fmtM(n.treasury)) + ` <span class="${n.netD >= 0 ? 'pos' : 'neg'}" style="font-size:12px">${n.netD >= 0 ? '+' : ''}${fmtM(n.netD)}</span>`;
   pp.innerHTML = Math.floor(n.pp) + ` <span class="pos" style="font-size:12px">+${ppRate(n).toFixed(1)}</span>`;
-  dt.textContent = dateStr(G.day);
+  dt.innerHTML = dateStr(G.day) + ` <span class="dim" style="font-size:11px">${timeStr()}</span>`;
   warBarUpdate();
   navBadges();
 }

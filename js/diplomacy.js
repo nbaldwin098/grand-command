@@ -81,8 +81,30 @@ export function warCheck(me, target) {
   return { ok: true };
 }
 
+// War support at home: democracies need the public (and parliament) behind a war.
+export function warSupport(a, b) {
+  const n = S.NA[a], t = S.NA[b], N = S.N;
+  let s = 45 - (S.OP[a * N + b] || 0) * 0.3 + (n.justify && n.justify[b] ? 30 : 0) + (atWar(b, a) ? 30 : 0)
+    + (t.nuke && t.nuke.st === 'prog' ? 15 : 0) - (n.warEx || 0) * 0.3 - (n.gov === 'dem' ? 10 : -15);
+  return Math.max(2, Math.min(98, Math.round(s)));
+}
+export const JUSTIFY_DAYS = 20, JUSTIFY_PP = 20;
+export function startJustify(a, b) {
+  const n = S.NA[a];
+  if (n.justify[b]) return 'Already justified.';
+  if (S.G.justify.some((j) => j.a === a && j.b === b)) return 'Already being justified.';
+  if (n.pp < JUSTIFY_PP) return `Needs ${JUSTIFY_PP} PP.`;
+  n.pp -= JUSTIFY_PP;
+  S.G.justify.push({ a, b, day: S.G.day + JUSTIFY_DAYS });
+  return null;
+}
+
 export function declareWar(a, b, silent, fromAlly, opts = {}) {
   if (a === b || atWar(a, b) || !S.NA[a].alive || !S.NA[b].alive) return false;
+  // Unjustified wars anger the public and the world.
+  const A = S.NA[a];
+  if (A.justify && !A.justify[b] && !fromAlly && !opts.reason) { A.unrest = Math.min(100, A.unrest + (A.gov === 'dem' ? 8 : 3)); for (let i = 0; i < S.N; i++) if (i !== b) S.OP[i * S.N + a] -= 4; }
+  if (A.justify) delete A.justify[b];
   if (allied(a, b)) {
     if (!opts.betray) return false;
     applyBetrayal(a, b);
@@ -103,7 +125,8 @@ export function declareWar(a, b, silent, fromAlly, opts = {}) {
       else if (S.R() < 0.7) declareWar(x.id, a, true, b);
     }
   }
-  if (!silent || a === S.G.me || b === S.G.me) {
+  if (opts.reason) S.onNews && S.onNews(`<b style="color:${S.NA[a].hex}">${S.NA[a].name}</b> declared war on <b style="color:${S.NA[b].hex}">${S.NA[b].name}</b> ${opts.reason}!`);
+  else if (!silent || a === S.G.me || b === S.G.me) {
     S.onNews && S.onNews(`<b style="color:${S.NA[a].hex}">${S.NA[a].name}</b> declared war on <b style="color:${S.NA[b].hex}">${S.NA[b].name}</b>!`);
     if (a === S.G.me || b === S.G.me) SFX.war();
   } else if (S.G.wars.length <= 30) {

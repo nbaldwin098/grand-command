@@ -7,7 +7,7 @@ import { orderShip, canShipEnter, carrierStrike } from '../navy.js';
 import { w2s, s2w, zoomAt, clampCam, focusNation, worldFit, paintAll, paintFront, updateLabels, makeHighlightMulti, resize, barH } from '../render.js';
 import { newGame } from '../sim.js';
 import { buildNav, buildBar, hudUpdate, hudHide, flag } from './hud.js';
-import { openModal, closeModal, selectProv, selectArmies, selectShip, clearSel, actAll, renderModal } from './modals.js';
+import { openModal, closeModal, selectProv, selectArmies, selectShip, clearSel, actAll, renderModal, modeTap, setMode, sliderLive, sliderCommit, checkEvents } from './modals.js';
 
 export function hitArmy(x, y) {
   let best = null, bd = 1e9;
@@ -50,6 +50,8 @@ export function onTap(x, y) {
     return;
   }
   if (G.phase !== 'play' || S.M) return;
+  if (G.mode) { const pid = provAt(x, y); if (pid >= 0) modeTap(pid); return; }
+  for (const h of S.wingHits || []) if (hyp(h[0] - x, h[1] - y) < 20 && h[2].o === G.me) { setMode({ k: 'wing', w: h[2].id, type: 'support' }); SFX.click(); return; }
   if (G.selShip && G.selShip.o === G.me) {
     const pid = provAt(x, y);
     if (pid >= 0) {
@@ -146,22 +148,11 @@ export function bindInput() {
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.a === 'port') actAll('port', t.value, t);
-    if (t.dataset.s) {
-      const n = S.NA[S.G.me];
-      n[t.dataset.s] = +t.value;
-      const lab = document.getElementById('sv-' + t.dataset.s);
-      if (lab) lab.textContent = n[t.dataset.s] + (t.dataset.u || '');
-      const { econ } = S._econ || {};
-    }
+    if (t.dataset.s) { sliderCommit(t.dataset.s, +t.value); renderModal(); hudUpdate(); }
   });
   document.addEventListener('input', (e) => {
     const t = e.target;
-    if (t && t.dataset && t.dataset.s) {
-      const n = S.NA[S.G.me];
-      n[t.dataset.s] = +t.value;
-      const lab = document.getElementById('sv-' + t.dataset.s);
-      if (lab) lab.textContent = n[t.dataset.s] + (t.dataset.u || '');
-    }
+    if (t && t.dataset && t.dataset.s && S.M) { S.M.draft = { ...(S.M.draft || {}), [t.dataset.s]: +t.value }; sliderLive(t.dataset.s); }
   });
   document.addEventListener('keydown', (e) => {
     if (!S.G) return;
@@ -208,7 +199,7 @@ export function startGame(id, opts) {
   G.phase = 'play'; G.spi = 1; G.speed = 1; G.paused = false; G.mpause = false;
   G.selA = null; G.sel = null; G.selShip = null; S.hl = null;
   paintAll(); paintFront(); updateLabels();
-  hudHide(false); buildNav(); buildBar(); hudUpdate();
+  hudHide(false); buildNav(); buildBar(); hudUpdate(); checkEvents();
   focusNation(id, 0.55);
   SFX.ok();
 }

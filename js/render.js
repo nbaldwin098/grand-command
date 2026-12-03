@@ -1,3 +1,5 @@
+import { basesOf, airRange } from './airforce.js';
+import { launchers } from './missiles.js';
 // Land raster, fronts, labels, armies and ship icons.
 import { S, CELL } from './state.js';
 import { $, clamp, lerp, hash, pack, hyp } from './util.js';
@@ -433,6 +435,7 @@ export function render(now) {
       c.beginPath(); c.arc(lx, ly, 9, 0, 6.3); c.lineWidth = 3; c.strokeStyle = '#ffd23f'; c.stroke();
     }
   }
+  drawAir(c, now);
   for (let i = S.fxList.length - 1; i >= 0; i--) {
     const f = S.fxList[i]; f.t += 0.03;
     if (f.t > 1) { S.fxList.splice(i, 1); continue; }
@@ -440,5 +443,43 @@ export function render(now) {
     const col = f.sea || f.air ? `rgba(120,210,255,${1 - f.t})` : f.big ? `rgba(255,255,255,${1 - f.t})` : `rgba(255,120,40,${1 - f.t})`;
     c.strokeStyle = col; c.lineWidth = 3;
     c.beginPath(); c.arc(px, py, 8 + f.t * (f.big ? 50 : 26), 0, 6.3); c.stroke();
+  }
+}
+
+// Air wings, missiles in flight, range circles for command modes, and the terrain overlay.
+function drawAir(c, now) {
+  const G = S.G, cam = S.cam;
+  S.wingHits = [];
+  if (S.terrMap) {
+    c.font = '800 11px system-ui,sans-serif'; c.textAlign = 'center';
+    const col = { Plains: '#cfe8a0', Hills: '#e8c88a', Desert: '#ffd36b', Jungle: '#6fdc7a', Mountains: '#d0d0d0', Tundra: '#bfe3ff' };
+    for (const p of S.P) { const [x, y] = w2s(p.cx, p.cy); if (x < -10 || y < -10 || x > S.VW + 10 || y > S.VH + 10) continue; c.fillStyle = col[p.terr] || '#fff'; c.fillText(p.terr[0], x, y); }
+  }
+  const m = G.mode;
+  const circ = (x, y, r, col) => { const [sx, sy] = w2s(x, y); c.beginPath(); c.arc(sx, sy, r * cam.s, 0, 6.3); c.fillStyle = col.replace('A', '.08'); c.fill(); c.setLineDash([8, 6]); c.lineDashOffset = -now / 60; c.lineWidth = 2; c.strokeStyle = col.replace('A', '.85'); c.stroke(); c.setLineDash([]); c.beginPath(); c.arc(sx, sy, 5, 0, 6.3); c.fillStyle = col.replace('A', '1'); c.fill(); };
+  if (m && m.k === 'wing') { const r = airRange(S.NA[G.me]); for (const b of basesOf(G.me)) circ(S.P[b.pid].cx, S.P[b.pid].cy, r, 'rgba(94,200,255,A)'); }
+  if (m && m.k === 'msl') for (const l of launchers(G.me)) circ(l.x, l.y, l.r, 'rgba(255,93,93,A)');
+  if (m && m.k === 'base') for (const b of basesOf(G.me)) circ(S.P[b.pid].cx, S.P[b.pid].cy, 30, 'rgba(255,210,63,A)');
+  for (const w of G.wings || []) {
+    const mine = w.o === G.me, war = G.wars.some((x) => x.a === w.o || x.b === w.o);
+    if (!mine && !war) continue;
+    const [x, y] = w2s(w.x, w.y);
+    if (x < -20 || y < -20 || x > S.VW + 20 || y > S.VH + 20) continue;
+    const sel = m && m.k === 'wing' && m.w === w.id;
+    const tg = w.mission ? S.P[w.mission.pid] : null;
+    const ang = tg ? Math.atan2(tg.cy - w.y, tg.cx - w.x) : -Math.PI / 2;
+    c.save(); c.translate(x, y); c.rotate(ang + Math.PI / 2);
+    c.fillStyle = S.NA[w.o].hex; c.strokeStyle = sel ? '#ffd23f' : '#000'; c.lineWidth = sel ? 3 : 1.5;
+    c.beginPath(); c.moveTo(0, -10); c.lineTo(3, -2); c.lineTo(11, 3); c.lineTo(3, 3); c.lineTo(2, 9); c.lineTo(-2, 9); c.lineTo(-3, 3); c.lineTo(-11, 3); c.lineTo(-3, -2); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+    if (sel && tg) { const [tx, ty] = w2s(tg.cx, tg.cy); c.strokeStyle = '#5ec8ff'; c.lineWidth = 2; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(x, y); c.lineTo(tx, ty); c.stroke(); c.setLineDash([]); }
+    S.wingHits.push([x, y, w]);
+  }
+  for (const ms of G.msl || []) {
+    const p = S.P[ms.pid], k = Math.min(1, ms.t);
+    const wx = ms.x0 + (p.cx - ms.x0) * k, wy = ms.y0 + (p.cy - ms.y0) * k - Math.sin(k * Math.PI) * 60;
+    const [x, y] = w2s(wx, wy);
+    c.fillStyle = '#ffdf6b'; c.beginPath(); c.arc(x, y, 4, 0, 6.3); c.fill();
+    c.strokeStyle = 'rgba(255,200,120,.5)'; c.lineWidth = 2; const [sx, sy] = w2s(ms.x0, ms.y0); c.beginPath(); c.moveTo(sx, sy); c.lineTo(x, y); c.stroke();
   }
 }

@@ -1,17 +1,57 @@
-// Daily budget, growth, and manpower.
+// Budget, build-up, growth, unrest and manpower.
 import { S } from './state.js';
 import { clamp } from './util.js';
 
-export const readyMan = (n) => {
-  const army = n.army || n.A0;
-  return Math.max(0, n.pop * 0.012 * (1 - n.unrest / 200) - army * 10000);
-};
-export const activePer = (n) => Math.round((n.army || n.A0) * 10000);
-export const reservesOf = (n) => Math.round(n.pop * 0.018);
+// Budget lines. "pts" lines are absolute rates; "%" lines are spending levels (100 = normal).
+export const BUDGET = [
+  { k: 'tax', name: 'Taxes', kind: 'pts', min: -20, max: 20, band: 6, free: 5 },
+  { k: 'intr', name: 'Interest rate', kind: 'pts', min: -5, max: 10, band: 2, free: 2 },
+  { k: 'def', name: 'Defence', kind: '%', min: -50, max: 100, band: 15, free: 10 },
+  { k: 'edu', name: 'Education & science', kind: '%', min: -50, max: 100, band: 15, free: 10 },
+  { k: 'soc', name: 'Social security', kind: '%', min: -50, max: 100, band: 15, free: 10 },
+  { k: 'infra', name: 'Infrastructure', kind: '%', min: -50, max: 100, band: 15, free: 10 },
+  { k: 'emp', name: 'Employment', kind: '%', min: -50, max: 100, band: 15, free: 10 },
+];
+export const BUILD_DAYS = 21; // a budget change fully builds up in about three weeks
+
+const SHARE = { def: 0.05, edu: 0.03, soc: 0.045, infra: 0.03, emp: 0.035 };
+
+// Offset (pts or %) of a line from the country's normal level.
+export function baseOf(n, k) { return k === 'tax' ? n.tax0 : k === 'intr' ? n.intr0 : 100; }
+export const offOf = (n, k, v) => v - baseOf(n, k);
+
+export function initBudget(n) {
+  n.tax0 = Math.round(clamp(16 + n.free * 0.16 + (n.gpc > 30000 ? 6 : 0), 14, 42));
+  n.intr0 = Math.round(clamp(2 + (100 - n.free) * 0.06, 1.5, 9) * 2) / 2;
+  n.tax = n.tax0; n.intr = n.intr0;
+  for (const k of ['def', 'edu', 'soc', 'infra', 'emp']) n[k] = 100;
+  n.tgt = {}; n.bstart = {}; n.bday = {};
+  for (const b of BUDGET) { n.tgt[b.k] = n[b.k]; n.bstart[b.k] = n[b.k]; n.bday[b.k] = 0; }
+}
+
+export function setTarget(n, k, v) {
+  n.bstart[k] = n[k]; n.tgt[k] = v; n.bday[k] = S.G ? S.G.day : 0;
+}
+// Day when a line reaches its target.
+export function fullDay(n, k) { return (n.bday[k] || 0) + BUILD_DAYS; }
+
+function buildUp(n) {
+  for (const b of BUDGET) {
+    const t = n.tgt[b.k], cur = n[b.k];
+    if (cur === t) continue;
+    const step = Math.max(Math.abs(t - n.bstart[b.k]) / BUILD_DAYS, b.kind === 'pts' ? 0.05 : 0.5);
+    n[b.k] = Math.abs(t - cur) <= step ? t : cur + Math.sign(t - cur) * step;
+  }
+}
+
+export const readyMan = (n) => Math.max(0, n.pop * 0.009 * (1 - n.unrest / 200) * (0.6 + n.def / 250));
+export const activePer = (n) => Math.round((n.army || n.A0) * 6000);
+export const reservesOf = (n) => Math.round(n.pop * 0.0006 * (n.def / 100));
+export const paramilOf = (n) => Math.round(n.pop * 0.0018);
 export const powerOf = (n) => {
   const ar = n.army || n.A0;
   const ships = (S.G && S.G.ships) ? S.G.ships.filter((s) => s.o === n.id).reduce((a, s) => a + s.hp, 0) : 0;
-  return Math.round(ar * 8 + ships * 0.4 + Math.sqrt(Math.max(1, n.gdp)) * 0.09 + Object.keys(n.techs || {}).length * 8);
+  return Math.round(ar * 2.2 + ships * 0.35 + Math.sqrt(Math.max(1, n.gdp)) * 0.035 + Object.keys(n.techs || {}).length * 3);
 };
 export function powerRank(id) {
   const alive = S.NA.filter((n) => n.alive);
@@ -19,52 +59,114 @@ export function powerRank(id) {
   const i = scores.findIndex((s) => s[0] === id);
   return { s: scores[i] ? scores[i][1] : 0, r: i + 1, of: alive.length };
 }
+export const powerLabel = (r) => (r <= 3 ? 'Superpower' : r <= 15 ? 'Great power' : r <= 40 ? 'Regional power' : 'Minor power');
+
+// Steady-state economy for a set of budget values (used for the live numbers and the slider previews).
+export function eqFor(n, v) {
+  const pm = n.pmod || {};
+  const t = v.tax - n.tax0, i = v.intr - n.intr0;
+  const d = v.def - 100, e = v.edu - 100, so = v.soc - 100, f = v.infra - 100, em = v.emp - 100;
+  const growth = clamp(1.4 + f * 0.012 + e * 0.006 - i * 0.3 - t * 0.1 + em * 0.004 + (pm.growth || 0) + (n.tradeG || 0), -8, 9);
+  const jobless = clamp(7.5 + i * 0.45 - em * 0.06 - growth * 0.45 + (pm.jobless || 0), 1.5, 40);
+  const infl = clamp(2.6 - i * 0.6 + d * 0.004 + em * 0.012 + so * 0.006 + debtRatio(n) * 4 + (pm.infl || 0), -2, 40);
+  const budgetUnrest = t * 1.0 - so * 0.08;
+  const res = 1 + e * 0.004 + f * 0.0015 + (n.mod ? n.mod.res : 0) + (pm.res || 0);
+  return { growth, jobless, infl, budgetUnrest, res };
+}
+
+export function costsFor(n, v) {
+  const r = {};
+  for (const k in SHARE) r[k] = n.daily * SHARE[k] * (v[k] / 100);
+  return r;
+}
+
+export function unrestBand(u) {
+  if (u >= 80) return { name: 'Uprising', i: 4 };
+  if (u >= 65) return { name: 'Riots', i: 3 };
+  if (u >= 50) return { name: 'Strikes', i: 2 };
+  if (u >= 30) return { name: 'Protests', i: 1 };
+  return { name: 'Stable', i: 0 };
+}
+export const unrestLabel = (u) => unrestBand(u).name;
+
+export function ppRate(n) {
+  const pm = n.pmod || {};
+  const b = unrestBand(n.unrest).i;
+  const mult = b === 0 ? 1.1 : b === 1 ? 0.75 : b === 2 ? 0.6 : 0.4;
+  return Math.max(0.2, (2 + (n.mod ? n.mod.pp : 0) + (pm.pp || 0)) * mult);
+}
+
+// National debt as a share of yearly GDP.
+export const debtRatio = (n) => (n.treasury < 0 ? -n.treasury / Math.max(1, n.gdp * (n.gi || 1)) : 0);
+export function creditRating(n) { const r = debtRatio(n); return r < 0.3 ? 'AAA' : r < 0.6 ? 'AA' : r < 0.9 ? 'A' : r < 1.2 ? 'BBB' : r < 1.6 ? 'BB' : 'B'; }
 
 export function econ(n) {
   const P = S.P, G = S.G, N = S.N, NA = S.NA, SAN = S.SAN;
+  const pm = n.pmod || {};
   let inc = 0, own = 0, occupiedLoss = 0, total = 0;
   for (const p of P) {
-    if (p.owner === n.id) { own++; total += p.val; if (p.ctrl === n.id) inc += p.val; else occupiedLoss += p.val; }
-    else if (p.ctrl === n.id && p.owner !== n.id) inc += p.val * 0.3;
+    if (p.owner === n.id) { own++; total += p.val; if (p.ctrl === n.id) inc += p.val * (p.ruin > 0 ? 0.6 : 1); else occupiedLoss += p.val; }
+    else if (p.ctrl === n.id) inc += p.val * 0.3;
   }
   let san = 0;
   if (SAN) for (let i = 0; i < N; i++) if (SAN[i * N + n.id]) san += Math.min(0.12, Math.sqrt(Math.max(1, NA[i].gdp)) / 800);
-  const unF = 1 - n.unrest * 0.004;
-  n.incD = inc * n.gi * (n.tax / 100) * unF * (1 + n.mod.inc) * (1 - Math.min(0.35, san));
+  let trade = 0;
+  if (S.TRD) for (let i = 0; i < N; i++) if (S.TRD[n.id * N + i]) trade += 0.015;
+  const band = unrestBand(n.unrest).i;
+  const unF = 1 - n.unrest * 0.003 - (band >= 2 ? 0.1 : 0);
+  n.incD = inc * (n.tax / 100) * n.gi * unF * (1 + (n.mod ? n.mod.inc : 0) + (pm.inc || 0) + Math.min(0.12, trade)) * (1 - Math.min(0.35, san));
   let army = 0; if (G) for (const a of G.armies) if (a.o === n.id) army += a.str;
   n.army = army;
-  n.upD = army * n.upDiv;
-  n.defD = n.daily * 0.04 * (n.def / 100) * (own ? inc / Math.max(1, total) : 0);
-  n.infD = n.daily * 0.03 * (n.infra / 100);
-  n.empD = n.daily * 0.05 * (n.emp / 100);
+  const c = costsFor(n, n);
+  n.upD = army * n.upDiv * (1 + (pm.upkeep || 0));
+  n.defD = c.def; n.eduD = c.edu; n.socD = c.soc; n.infD = c.infra; n.empD = c.emp;
   let navyUp = 0;
-  if (G && G.ships) for (const s of G.ships) if (s.o === n.id) navyUp += (s.up || 0);
+  if (G && G.ships) for (const s of G.ships) if (s.o === n.id) navyUp += (s.up || 0) * n.upDiv;
   n.navyUp = navyUp;
-  n.debtD = n.treasury < 0 ? -n.treasury * 0.0004 : 0;
-  n.costD = n.upD + n.defD + n.infD + n.empD + n.debtD + navyUp;
+  // Interest on national debt rises as the credit rating falls.
+  n.debtD = n.treasury < 0 ? -n.treasury * (0.0001 + debtRatio(n) * 0.0003 + n.intr * 0.00002) : 0;
+  n.costD = n.upD + n.defD + n.eduD + n.socD + n.infD + n.empD + n.debtD + navyUp;
   n.netD = n.incD - n.costD;
   n.own = own;
-  const t = n.tax, i = n.intr, d = n.def, f = n.infra, e = n.emp;
-  const eq = { growth: clamp(1.6 + f * 0.04 - (i - 5) * 0.28 - (t - 25) * 0.07 + (e * 0.005), -6, 9), jobless: 0, infl: 0, unrest: 0, res: 1 };
-  eq.jobless = clamp(16 - e * 0.12 + (i - 5) * 0.5 - eq.growth * 0.7, 1.5, 40);
-  eq.infl = clamp(3 + (5 - i) * 0.65 + d * 0.012 + (n.treasury < 0 ? 4 : 0), 0, 35);
-  const war = G ? G.wars.filter((w) => w.a === n.id || w.b === n.id).length : 0;
-  eq.unrest = clamp(8 + (t - 25) * 0.8 + eq.jobless * 0.7 + eq.infl * 0.6 + war * 3 + occupiedLoss / Math.max(1, total) * 60 - (n.mod.unrest * -1), 0, 100);
-  eq.res = 1 + f * 0.004 + e * 0.002 + n.mod.res;
+  const eq = eqFor(n, n);
+  const wars = G ? G.wars.filter((w) => w.a === n.id || w.b === n.id).length : 0;
+  // Unrest breakdown ("Why:")
+  const why = [];
+  const wealth = n.gpc > 30000 ? -10 : n.gpc > 12000 ? -5 : n.gpc < 3000 ? 6 : 0;
+  if (wealth) why.push([wealth, wealth < 0 ? 'wealthy country' : 'poor country']);
+  if (eq.growth < 0.5) why.push([Math.round(clamp((0.5 - eq.growth) * 5, 1, 15)), 'recession']);
+  if (eq.jobless > 5) why.push([Math.round((eq.jobless - 5) * 1.2), 'unemployment']);
+  if (eq.infl > 4) why.push([Math.round((eq.infl - 4) * 0.9), 'inflation']);
+  if (eq.budgetUnrest > 0.5) why.push([Math.round(eq.budgetUnrest), 'high taxes']);
+  if (eq.budgetUnrest < -0.5) why.push([Math.round(eq.budgetUnrest), 'generous budget']);
+  if (n.def > 140) why.push([Math.round((n.def - 140) * 0.1), 'conscription']);
+  if (occupiedLoss > 0) why.push([Math.round(occupiedLoss / Math.max(1, total) * 50), 'occupied land']);
+  if (pm.unrest) why.push([Math.round(pm.unrest), 'government & cabinet']);
+  if (n.facUnrest) why.push([Math.round(n.facUnrest), 'angry factions']);
+  if (n.subUnrest) why.push([Math.round(n.subUnrest), 'sub-ideology']);
+  const dr = debtRatio(n);
+  if (dr > 0.05) why.push([Math.round(Math.min(30, dr * 25)), `national debt (${Math.round(dr * 100)}% of GDP)`]);
+  if (n.angry) why.push([Math.round(n.angry), 'broken promises']);
+  const warEx = (n.warEx || 0) * 0.25;
+  n.why = why;
+  eq.unrest = clamp(14 + why.reduce((s, w) => s + w[0], 0) + warEx + wars * 1.5, 0, 100);
   n.eq = eq;
-  n.rpD = (0.8 + Math.log10(Math.max(10, n.gdp)) * 0.55) * eq.res * (n.rpBoost || 1);
+  n.rpD = (0.8 + Math.log10(Math.max(10, n.gdp)) * 0.55) * eq.res * (n.rpBoost || 1) * (band >= 1 ? 0.9 : 1);
 }
 
 export function tickEconomy(n) {
+  buildUp(n);
   econ(n);
   n.treasury += n.netD;
-  n.pp += 2 + n.mod.pp + (n.unrest < 20 ? 0.3 : 0);
+  n.pp += ppRate(n);
   n.rp += n.rpD * 0.5;
-  const k = 0.01;
+  const k = 0.03; // settles in a few weeks
   n.growth += (n.eq.growth - n.growth) * k;
   n.jobless += (n.eq.jobless - n.jobless) * k;
   n.infl += (n.eq.infl - n.infl) * k;
-  n.unrest += (n.eq.unrest - n.unrest) * k;
+  n.unrest += (n.eq.unrest - n.unrest) * 0.04;
+  const wars = S.G.wars.some((w) => w.a === n.id || w.b === n.id);
+  n.warEx = wars ? Math.min(81, (n.warEx || 0) + 0.12 * (n.gov === 'dem' ? 1.3 : 1)) : Math.max(0, (n.warEx || 0) - 0.15);
   n.gi *= 1 + n.growth / 100 / 365;
   n.pop *= 1 + n.popG / 100 / 365;
   if (S.G.day % 7 === 0) {
@@ -74,5 +176,20 @@ export function tickEconomy(n) {
   }
 }
 
-export const unrestLabel = (u) => (u >= 80 ? 'Uprising' : u >= 55 ? 'High unrest' : u >= 30 ? 'Unrest' : 'Stable');
-export const ppRate = (n) => 2 + n.mod.pp + (n.unrest < 20 ? 0.3 : 0);
+export function econRating(n) {
+  let score = 0;
+  const g = n.growth, inf = n.infl, j = n.jobless;
+  const items = [];
+  if (g >= 2.5) { score += 2; items.push(['good', 'Growing', `(${g >= 0 ? '+' : ''}${g.toFixed(1)}% growth)`]); }
+  else if (g >= 0.5) { score += 1; items.push(['ok', 'Slow growth', `(+${g.toFixed(1)}% growth)`]); }
+  else if (g >= -0.5) { items.push(['warn', 'Stagnating', `(${g >= 0 ? '+' : ''}${g.toFixed(1)}% growth)`]); }
+  else { score -= 2; items.push(['bad', 'Recession', `(${g.toFixed(1)}% growth)`]); }
+  if (inf <= 4 && inf >= 0) { score += 1; items.push(['good', 'Stable prices', `(${inf.toFixed(1)}% inflation)`]); }
+  else if (inf <= 8) items.push(['warn', 'Rising prices', `(${inf.toFixed(1)}% inflation)`]);
+  else { score -= 2; items.push(['bad', 'High inflation', `(${inf.toFixed(1)}% inflation)`]); }
+  if (j <= 5) { score += 1; items.push(['good', 'Low unemployment', `(${j.toFixed(1)}% jobless)`]); }
+  else if (j <= 8) items.push(['warn', 'Some unemployment', `(${j.toFixed(1)}% jobless)`]);
+  else { score -= 1; items.push(['bad', 'High unemployment', `(${j.toFixed(1)}% jobless)`]); }
+  const label = score >= 3 ? 'Booming' : score >= 1 ? 'Healthy' : score >= -1 ? 'Under pressure' : 'In crisis';
+  return { label, items, cls: score >= 1 ? 'pos' : score >= -1 ? 'warn' : 'neg' };
+}

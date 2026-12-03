@@ -21,7 +21,6 @@ export function buildShip(o, at, type) {
   const n = S.NA[o], p = S.P[at], d = SHIPS[type];
   if (!d || !p.port || p.ctrl !== o) return false;
   const cost = d.cost * n.recCost;
-  if (n.treasury < cost) return false;
   n.treasury -= cost;
   spawnShip(o, at, type);
   return true;
@@ -43,7 +42,16 @@ export function canShipEnter(o, q) {
   return allied(o, c) || atWar(o, c) || S.P[q].sea.length > 0;
 }
 
+export const NAV_RANGE0 = 700;
+export const navRange = (n) => (n.mod && n.mod.nrange >= 50 ? Infinity : NAV_RANGE0 * (1 + ((n.mod && n.mod.nrange) || 0)));
+// Can a fleet of `o` operate at province q (within range of one of its ports)?
+export function inNavRange(o, q, ports) {
+  const r = navRange(S.NA[o]); if (r === Infinity) return true;
+  const P = S.P[q]; ports = ports || S.P.filter((p) => p.ctrl === o && p.port);
+  return ports.some((p) => hyp(p.cx - P.cx, p.cy - P.cy) <= r);
+}
 function seaDijk(o, from, target) {
+  const ports = S.P.filter((p) => p.ctrl === o && p.port);
   const NP = S.P.length, dist = new Float64Array(NP).fill(1e18), prev = new Int32Array(NP).fill(-1);
   dist[from] = 0;
   const hk = [], hv = [];
@@ -57,6 +65,7 @@ function seaDijk(o, from, target) {
     for (const v of seaEdges(u)) {
       if (v === u) continue;
       if (!canShipEnter(o, v)) continue;
+      if (!inNavRange(o, v, ports)) continue;
       const A = S.P[u], B = S.P[v];
       const nd = d + hyp(A.cx - B.cx, A.cy - B.cy);
       if (nd < dist[v]) { dist[v] = nd; prev[v] = u; push(nd, v); }
