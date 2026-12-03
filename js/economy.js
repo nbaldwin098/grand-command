@@ -1,3 +1,4 @@
+import { ZERO, Z } from './config.js';
 // Budget, build-up, growth, unrest and manpower.
 import { S } from './state.js';
 import { clamp } from './util.js';
@@ -52,11 +53,11 @@ function buildUp(n) {
 }
 
 export const readyMan = (n) => Math.max(0, n.pop * 0.009 * (1 - n.unrest / 200) * (0.6 + n.def / 250));
-export const activePer = (n) => Math.round((n.army || n.A0) * 6000);
+export const activePer = (n) => Math.round((n.army ?? n.A0) * 6000);
 export const reservesOf = (n) => Math.round(n.pop * 0.0006 * (n.def / 100));
 export const paramilOf = (n) => Math.round(n.pop * 0.0018);
 export const powerOf = (n) => {
-  const ar = n.army || n.A0;
+  const ar = (n.army ?? n.A0);
   const ships = (S.G && S.G.ships) ? S.G.ships.filter((s) => s.o === n.id).reduce((a, s) => a + s.hp, 0) : 0;
   return Math.round(ar * 2.2 + ships * 0.35 + Math.sqrt(Math.max(1, n.gdp)) * 0.035 + Object.keys(n.techs || {}).length * 3);
 };
@@ -90,7 +91,7 @@ export function eqFor(n, v) {
 export function costsFor(n, v) {
   const r = {};
   const tb = (n.taxBase || n.daily * 4) * n.tax0 / 100;
-  for (const k in SHARE) r[k] = n.daily * SHARE[k] + tb * EXTRA[k] * (v[k] - 100) / 100;
+  for (const k in SHARE) r[k] = n.daily * SHARE[k] * (ZERO ? Z.costK : 1) + tb * EXTRA[k] * (v[k] - 100) / 100;
   return r;
 }
 
@@ -186,7 +187,7 @@ export function tickEconomy(n) {
   n.unrest += (n.eq.unrest - n.unrest) * 0.04;
   const wars = S.G.wars.some((w) => w.a === n.id || w.b === n.id);
   n.warEx = wars ? Math.min(81, (n.warEx || 0) + 0.12 * (n.gov === 'dem' ? 1.3 : 1)) : Math.max(0, (n.warEx || 0) - 0.15);
-  n.gi *= 1 + n.growth / 100 / 365;
+  n.gi *= 1 + n.growth * (ZERO ? Z.growMul : 1) / 100 / 365;
   n.pop *= 1 + n.popG / 100 / 365;
   if (S.G.day % 7 === 0) {
     n.hist.str.push(n.army || 0);

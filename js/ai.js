@@ -1,3 +1,4 @@
+import { ZERO } from './config.js';
 // Nation AI: budgets, wars, armies, and a simple navy.
 import { S } from './state.js';
 import { allied, atWar } from './relations.js';
@@ -179,7 +180,7 @@ export function aiThink(n) {
       if (k >= 1) recruit(n.id, best.id, k);
     }
   }
-  if (!wars.length && G.wars.length < 18 && G.day > 25 && R() < 0.011 * n.aggr && n.army >= 3) {
+  if (!wars.length && G.wars.length < 7 && G.day > 25 && R() < 0.007 * n.aggr && n.army >= 3) {
     const cands = neighNations(n.id).filter((b) => {
       if (!NA[b].alive || allied(n.id, b) || S.NAP[n.id * N + b]) return false;
       // Nuclear deterrence: almost nobody attacks a nuclear power.
@@ -203,7 +204,7 @@ export function aiThink(n) {
       if (armyStr(n.id) > armyStr(b) * 1.3) declareWar(n.id, b, false, null, { betray: true });
     }
   }
-  if (R() < 0.015 && n.al < 0 && n.alive) {
+  if (R() < 0.015 && n.al < 0 && n.alive && (!ZERO || G.day > 90)) {
     const nb = neighNations(n.id).filter((b) => NA[b].alive && NA[b].al < 0 && S.OP[n.id * N + b] > 25 && !atWar(n.id, b));
     if (nb.length) {
       const b = nb[(R() * nb.length) | 0];

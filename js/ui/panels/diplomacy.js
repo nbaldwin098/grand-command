@@ -79,7 +79,7 @@ function selTab() {
   const hosted = G.hosts.find((h) => h.o === G.me && h.host === t);
   const theirs = G.hosts.find((h) => h.o === t && h.host === G.me);
   const ch = hostChance(G.me, t);
-  return card(`${ciHead(n)}${kv([['Relation', rel], ['Their opinion of you', `<span class="${op >= 0 ? 'pos' : 'neg'}">${op >= 0 ? '+' : ''}${op}</span>`], ['Army', Math.round(n.army || n.A0) + ' divisions'], ['Alliance', n.al >= 0 ? S.ALS[n.al].name : 'None'], ['Nuclear', `<span class="${isNuclear(n) ? 'neg' : ''}">☢ ${nukeStatus(n)}</span>`], ['Your air base there', hosted ? '<span class="pos">Yes · ' + S.P[hosted.pid].name + '</span>' : 'No'], ['Their air base in your land', theirs ? 'Yes' : 'No']])}`)
+  return card(`${ciHead(n)}${kv([['Relation', rel], ['Their opinion of you', `<span class="${op >= 0 ? 'pos' : 'neg'}">${op >= 0 ? '+' : ''}${op}</span>`], ['Army', Math.round(n.army ?? n.A0) + ' divisions'], ['Alliance', n.al >= 0 ? S.ALS[n.al].name : 'None'], ['Nuclear', `<span class="${isNuclear(n) ? 'neg' : ''}">☢ ${nukeStatus(n)}</span>`], ['Your air base there', hosted ? '<span class="pos">Yes · ' + S.P[hosted.pid].name + '</span>' : 'No'], ['Their air base in your land', theirs ? 'Yes' : 'No']])}`)
     + card(matchup(t), 'IF IT CAME TO WAR')
     + `<div class="btns col">${warButton(t)}${justifyBtn(t)}
       ${ppBtn('Invite to alliance', 40, 'ally', t, 'gb')}

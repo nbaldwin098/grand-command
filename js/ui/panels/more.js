@@ -1,5 +1,6 @@
 // "More" grid and its small panels: wars, alliances, rankings, news, terrain, settings, help, suggestions, change country, trade, leaderboard.
 import { S } from '../../state.js';
+import { PFX } from '../../config.js';
 import { AU, setSnd, fmtM, SFX } from '../../util.js';
 import { TERR_MOD } from '../../catalog.js';
 import { powerOf } from '../../economy.js';
@@ -23,7 +24,7 @@ export const MORE = {
   body() { return `<div class="tiles">${TILES.map(([k, l, i]) => `<button class="tile" data-a="more" data-v="${k}"><span class="ti">${i}</span>${l}${k === 'wars' && S.G.wars.length ? `<span class="dot2">${S.G.wars.length}</span>` : ''}</button>`).join('')}</div>`; },
 };
 
-const sugList = () => { try { const v = JSON.parse(localStorage.getItem('gc_sugs') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const sugList = () => { try { const v = JSON.parse(localStorage.getItem(PFX + '_sugs') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 const back = () => `<div class="btns" style="margin-bottom:8px">${btn('‹ More', 'more', 'grid', 'ghost')}</div>`;
 const nmh = (i) => `${flag(i)} <b>${S.NA[i].name}</b>`;
 
@@ -75,7 +76,7 @@ export const moreActs = {
   terrmap() { if (!S.terrCv) buildTerrain(); S.terrMap = !S.terrMap; S.G.dirty = true; },
   save() { toast(saveGame() ? 'Game saved.' : 'Could not save.', true); },
   load() { S.ui.closeModal(true); S.ui.continueGame(); return 'norender'; },
-  sugdel(v) { const l = sugList(); l.splice(+v, 1); localStorage.setItem('gc_sugs', JSON.stringify(l)); },
+  sugdel(v) { const l = sugList(); l.splice(+v, 1); localStorage.setItem(PFX + '_sugs', JSON.stringify(l)); },
   ...customActs,
-  sugsave() { const t = document.getElementById('sugtx'); if (!t || !t.value.trim()) return; const l = sugList(); l.unshift({ t: t.value.trim(), at: Date.now() }); localStorage.setItem('gc_sugs', JSON.stringify(l.slice(0, 50))); toast('Thanks! Suggestion saved.', true); },
+  sugsave() { const t = document.getElementById('sugtx'); if (!t || !t.value.trim()) return; const l = sugList(); l.unshift({ t: t.value.trim(), at: Date.now() }); localStorage.setItem(PFX + '_sugs', JSON.stringify(l.slice(0, 50))); toast('Thanks! Suggestion saved.', true); },
 };

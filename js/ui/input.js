@@ -1,3 +1,4 @@
+import { ZERO } from '../config.js';
 // Pointer and touch input, nation picker, and starting a game.
 import { S } from '../state.js';
 import { $, $$, ac, SFX, hyp, fmtPop, fmtM } from '../util.js';
@@ -7,6 +8,7 @@ import { orderShip, canShipEnter, carrierStrike } from '../navy.js';
 import { w2s, s2w, zoomAt, clampCam, focusNation, worldFit, paintAll, paintFront, updateLabels, makeHighlightMulti, resize, barH } from '../render.js';
 import { newGame } from '../sim.js';
 import { hasSave, readSave, applySave, saveGame } from '../save.js';
+import { toast } from './hud.js';
 import { buildNav, buildBar, hudUpdate, hudHide, flag } from './hud.js';
 import { openModal, closeModal, selectProv, selectArmies, selectShip, clearSel, actAll, renderModal, modeTap, setMode, sliderLive, sliderCommit, checkEvents } from './modals.js';
 
@@ -204,6 +206,7 @@ export function startGame(id, opts) {
   hudHide(false); buildNav(); buildBar(); hudUpdate(); checkEvents();
   focusNation(id, 0.55);
   SFX.ok();
+  if (ZERO) setTimeout(() => toast('You start with nothing but land. Raise taxes in Economy, then recruit your first division in Military.', true), 800);
 }
 
 export function continueGame() {

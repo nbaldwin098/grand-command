@@ -1,3 +1,4 @@
+import { ZERO } from './config.js';
 // Stock market: a GDP-weighted world index plus Oil, Food, Commodities and Services, driven by trade deals, wars, sanctions and nuclear fear.
 import { S } from './state.js';
 import { hash, clamp } from './util.js';
@@ -27,7 +28,7 @@ export function initMarket() {
   G.mk.base0 = worldGdp();
   // A few starting trade deals between friendly big economies.
   const big = S.NA.filter((n) => n.alive).sort((a, b) => b.gdp - a.gdp).slice(0, 30);
-  for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) if (S.R() < 0.08 && !atWar(big[i].id, big[j].id)) sign(big[i].id, big[j].id);
+  for (let i = 0; i < big.length && !ZERO; i++) for (let j = i + 1; j < big.length; j++) if (S.R() < 0.08 && !atWar(big[i].id, big[j].id)) sign(big[i].id, big[j].id);
 }
 
 const worldGdp = () => S.NA.reduce((s, n) => s + (n.alive ? n.gdp * (n.gi || 1) * health(n) : 0), 0);
@@ -55,7 +56,7 @@ export function tickMarket() {
   for (let i = 0; i < N * N; i++) if (S.SAN[i]) sanc++;
   if (S.R() < 0.3) {
     const a = S.NA[(S.R() * N) | 0], b = S.NA[(S.R() * N) | 0];
-    if (a.alive && b.alive && a !== b && a.id !== G.me && b.id !== G.me && !atWar(a.id, b.id) && !S.SAN[a.id * N + b.id] && (S.OP[a.id * N + b.id] || 0) > 0) sign(a.id, b.id);
+    if (a.alive && b.alive && a !== b && (!ZERO || G.day > 60) && a.id !== G.me && b.id !== G.me && !atWar(a.id, b.id) && !S.SAN[a.id * N + b.id] && (S.OP[a.id * N + b.id] || 0) > 0) sign(a.id, b.id);
   }
   mk.deals = deals;
   // Trade deals lift both partners' growth.

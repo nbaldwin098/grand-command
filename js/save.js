@@ -2,7 +2,8 @@
 import { S } from './state.js';
 import { dateStr } from './sim.js';
 
-const KEY = 'gc_save_v5', LB = 'gc_lb_v5';
+import { PFX } from './config.js';
+const KEY = PFX + '_save_v5', LB = PFX + '_lb_v5';
 const enc = (k, v) => (v instanceof Set ? { __s: [...v] } : ArrayBuffer.isView(v) ? Array.from(v) : v);
 const dec = (k, v) => (v && typeof v === 'object' && v.__s ? new Set(v.__s) : v);
 

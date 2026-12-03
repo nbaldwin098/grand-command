@@ -1,3 +1,4 @@
+import { ZERO, Z } from './config.js';
 import { devK } from './economy.js';
 // Air force: air bases (home and hosted abroad), air wings, air support and air strikes.
 import { S } from './state.js';
@@ -21,7 +22,7 @@ export function initAir() {
     const own = S.P.filter((p) => p.c === n.id && p.id !== n.cap).sort((a, b) => b.n - a.n);
     if (own.length && n.A0 >= 25) n.homeBases.push(own[Math.floor(own.length / 2)].id);
     const k = n.A0 >= 100 ? 2 : n.A0 >= 30 ? 1 : 0;
-    for (let i = 0; i < k; i++) spawnWing(n.id, n.homeBases[i % n.homeBases.length], 4 + Math.min(6, n.A0 / 30));
+    for (let i = 0; i < (ZERO ? 0 : k); i++) spawnWing(n.id, n.homeBases[i % n.homeBases.length], 4 + Math.min(6, n.A0 / 30));
   }
 }
 
@@ -87,7 +88,7 @@ export function spawnWing(o, base, str) {
 export function buildWing(o) {
   const n = S.NA[o], b = basesOf(o)[0];
   if (!b) return 'You have no air base.';
-  const cost = n.recCost * WING_COST;
+  const cost = n.recCost * WING_COST * (ZERO ? Z.wingK : 1);
   n.treasury -= cost; spawnWing(o, b.pid, 6); return null;
 }
 export const wingsOf = (o) => S.G.wings.filter((w) => w.o === o);

@@ -122,7 +122,7 @@ export function declareWar(a, b, silent, fromAlly, opts = {}) {
     if (!x.alive || x.id === a || x.id === b) continue;
     if (x.al >= 0 && x.al === S.NA[b].al && !atWar(x.id, a) && !allied(x.id, a)) {
       if (x.id === S.G.me) { if (S.G.day > 3) S.G.events.push({ type: 'call', ally: b, foe: a }); }
-      else if (S.R() < 0.7) declareWar(x.id, a, true, b);
+      else if (S.R() < 0.4) declareWar(x.id, a, true, b);
     }
   }
   if (opts.reason) S.onNews && S.onNews(`<b style="color:${S.NA[a].hex}">${S.NA[a].name}</b> declared war on <b style="color:${S.NA[b].hex}">${S.NA[b].name}</b> ${opts.reason}!`);

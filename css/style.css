@@ -153,3 +153,4 @@ body.nuked canvas{filter:grayscale(1) brightness(.45) sepia(.4)}
 #pick .cont{width:100%;margin-top:8px;background:#1f6f3a;border-color:#2e9b55;color:#fff;font-weight:800}
 .evtxt{font-size:15px;line-height:1.45}
 .evch{margin-top:6px;display:grid;gap:3px}
+.footg b.pos{color:#4ade80}.footg b.neg{color:#ff6b6b}.footg b.warn{color:#ffb454}

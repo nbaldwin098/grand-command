@@ -1,3 +1,4 @@
+import { ZERO, Z } from './config.js';
 // Conventional missiles (not nukes). Launched from destroyers, submarines and air bases, within range of the launcher.
 import { S } from './state.js';
 import { hyp } from './util.js';
@@ -23,7 +24,7 @@ export function launcherFor(o, pid) {
   return best;
 }
 export function buyMissiles(o, k) {
-  const n = S.NA[o], c = n.recCost * MISSILE_COST * k;
+  const n = S.NA[o], c = n.recCost * MISSILE_COST * k * (ZERO ? Z.mslK : 1);
   n.treasury -= c; n.missiles += k; return null;
 }
 

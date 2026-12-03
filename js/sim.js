@@ -18,6 +18,7 @@ import { aiThink, aiWar } from './ai.js';
 import { seedNavies, moveShips, seaCombat } from './navy.js';
 import { SFX } from './util.js';
 import { tickEvents } from './events.js';
+import { ZERO, Z } from './config.js';
 import { saveGame } from './save.js';
 import { moveMissiles } from './missiles.js';
 import { econ } from './economy.js';
@@ -52,11 +53,22 @@ export function newGame(me, opts = {}) {
     n.techs = {}; n.slots = [null, null]; n.rp = 80; n.casualties = 0; n.pop = n.pop0;
     recalcMods(n); n.ai = n.id !== me; n.al = -1; n.hist = { str: [n.A0], man: [] }; n.autoRec = 0;
     n.warEx = 0; n.free = n.free0 != null ? n.free0 : (n.free0 = n.free);
+    if (ZERO && n.alive) {
+      // Start from nothing but land: subsistence economy, no forces, no research.
+      if (n.gdp0 == null) n.gdp0 = n.gdp;
+      n.gdp = Math.max(40, n.gdp0 * Z.gdpK); n.daily = n.gdp / 365;
+      n.gpc = n.gdp * 1e6 / n.pop0;
+      n.treasury = 0; n.pp = Z.startPP; n.rp = 0;
+      n.upDiv = n.daily * 0.0125 * Z.upK / n.A0; n.recCost = n.daily * Z.recK;
+      const tot = S.P.filter((p) => p.c === n.id).reduce((s, p) => s + p.n, 0) || 1;
+      for (const p of S.P) if (p.c === n.id) p.val = n.daily * p.n / tot;
+    }
     initBudget(n); initPolitics(n);
   }
+  if (ZERO) S.ALS = [];
   S.ALS.forEach((a, ai) => a.members.forEach((i) => { S.NA[i].al = ai; }));
   for (const n of S.NA) {
-    if (!n.alive) continue;
+    if (!n.alive || ZERO) continue;
     const provs = S.P.filter((p) => p.c === n.id).sort((a, b) => b.n - a.n);
     let rem = n.A0;
     const capShare = Math.max(1, Math.round(n.A0 * (provs.length > 1 ? 0.35 : 1)));
@@ -70,11 +82,11 @@ export function newGame(me, opts = {}) {
       if (i > others.length * 2) break;
     }
   }
-  seedNavies();
+  if (!ZERO) seedNavies();
   G.votes = []; G.justify = [];
   initNukes(); initAir(); initMissiles(); initMarket();
   for (const n of S.NA) if (n.alive) { econ(n); n.growth = n.eq.growth; n.jobless = n.eq.jobless; n.infl = n.eq.infl; }
-  if (!opts.quiet) {
+  if (!opts.quiet && !ZERO) {
     let tries = 0, made = 0;
     const meAl = S.NA[me] ? S.NA[me].al : -2;
     while (made < 4 && tries < 400) {

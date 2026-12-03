@@ -27,7 +27,7 @@ export function spark(arr, col) {
 }
 export function natCard(id, right) {
   const n = S.NA[id];
-  return `<div class="row" data-a="pickn" data-v="${id}">${flag(id)}<div style="flex:1;min-width:0"><b>${n.name}</b><div class="dim sm">${n.iso} · ${fmtPop(n.pop)} · ${fmtM(n.gdp)} · ☢ ${nukeStatus(n)}</div></div>${right != null ? right : `<b>${Math.round(n.army || n.A0)} div</b>`}</div>`;
+  return `<div class="row" data-a="pickn" data-v="${id}">${flag(id)}<div style="flex:1;min-width:0"><b>${n.name}</b><div class="dim sm">${n.iso} · ${fmtPop(n.pop)} · ${fmtM(n.gdp)} · ☢ ${nukeStatus(n)}</div></div>${right != null ? right : `<b>${Math.round(n.army ?? n.A0)} div</b>`}</div>`;
 }
 export function ciHead(n) {
   const status = n.alive ? 'SOVEREIGN STATE' : 'DEFEATED';

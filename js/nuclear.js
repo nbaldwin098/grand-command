@@ -1,3 +1,4 @@
+import { ZERO } from './config.js';
 // Nuclear weapons: the last military tech, a long program, world reactions, and nuclear winter.
 import { S } from './state.js';
 import { clamp } from './util.js';
@@ -20,7 +21,7 @@ const RIVALS = [
 export function initNukes() {
   for (const n of S.NA) {
     n.nuke = { st: 'none', prog: 0, start: 0, alarm: 0 };
-    if (START_NUCLEAR.includes(n.name) && n.alive) { n.nuke.st = 'armed'; n.techs[NUKE_TECH] = 1; }
+    if (!ZERO && START_NUCLEAR.includes(n.name) && n.alive) { n.nuke.st = 'armed'; n.techs[NUKE_TECH] = 1; }
     n.prov0 = S.P.filter((p) => p.owner === n.id).length;
   }
 }
@@ -125,7 +126,7 @@ function react(n, k) {
       S.onNews && S.onNews(`<b style="color:${o.hex}">${o.name}</b> warns <b style="color:${n.hex}">${n.name}</b>: stop the program or face war`);
     }
     // Invade to stop it (only strong opponents, only when a program is actually running)
-    else if (n.nuke.st === 'prog' && !atWar(o.id, n.id) && !allied(o.id, n.id) && (o.army || o.A0) > (n.army || n.A0) * 1.2 && S.R() < 0.004 * k) {
+    else if (n.nuke.st === 'prog' && !atWar(o.id, n.id) && !allied(o.id, n.id) && (o.army || o.A0) > (n.army ?? n.A0) * 1.2 && S.R() < 0.004 * k) {
       S.onWarHook && S.onWarHook(o.id, n.id, 'to stop its nuclear program');
     }
   }

@@ -1,3 +1,4 @@
+import { ZERO, Z } from './config.js';
 // Warships, carriers, submarines and transports.
 import { S } from './state.js';
 import { SHIPS } from './catalog.js';
@@ -20,13 +21,13 @@ export function spawnShip(o, at, type) {
 export function buildShip(o, at, type) {
   const n = S.NA[o], p = S.P[at], d = SHIPS[type];
   if (!d || !p.port || p.ctrl !== o) return false;
-  const cost = d.cost * n.recCost;
+  const cost = d.cost * n.recCost * (ZERO ? Z.shipK : 1);
   n.treasury -= cost;
   spawnShip(o, at, type);
   return true;
 }
 
-export function shipCost(o, type) { return SHIPS[type].cost * S.NA[o].recCost; }
+export function shipCost(o, type) { return SHIPS[type].cost * S.NA[o].recCost * (ZERO ? Z.shipK : 1); }
 
 function seaEdges(pid) {
   const p = S.P[pid];
