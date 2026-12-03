@@ -1,7 +1,7 @@
 // Economy panel: budget sliders with build-up, parliament proposals, sanctions, research points.
 import { S } from '../../state.js';
 import { fmtM, SFX } from '../../util.js';
-import { BUDGET, BUILD_DAYS, econ, eqFor, costsFor, baseOf, setTarget, fullDay, debtRatio, creditRating } from '../../economy.js';
+import { BUDGET, BUILD_DAYS, econ, eqFor, costsFor, taxF, baseOf, setTarget, fullDay, debtRatio, creditRating, debtUnrest } from '../../economy.js';
 import { needsVote, voteChance, proposeBudget } from '../../politics.js';
 import { dateStr } from '../../sim.js';
 import { me, flag, btn, card, spend } from '../widgets.js';
@@ -18,19 +18,20 @@ function values(n, over) {
 
 // One line of effects for a slider at value v, compared with the line's current level.
 function effects(n, b, v) {
-  const cur = values(n, false), nxt = { ...cur, [b.k]: v };
-  const e0 = eqFor(n, cur), e1 = eqFor(n, nxt);
+  const cur = values(n, false), nxt = { ...cur, [b.k]: v }, nrm = { ...cur, [b.k]: baseOf(n, b.k) };
+  const e0 = eqFor(n, nrm), e1 = eqFor(n, nxt); // effects vs the normal level, like World Command
   const out = [];
-  if (b.k === 'tax') out.push(`<span class="${v >= cur.tax ? 'pos' : 'neg'}">${v >= cur.tax ? '+' : '−'}${fmtM(Math.abs(n.incD * (v / cur.tax - 1)))} a day</span>`);
-  else if (b.kind === '%') { const c0 = costsFor(n, cur)[b.k], c1 = costsFor(n, nxt)[b.k]; out.push(`costs ${fmtM(c1)} a day${Math.abs(c1 - c0) > 0.01 ? ` (<span class="${c1 > c0 ? 'neg' : 'pos'}">${c1 > c0 ? '+' : '−'}${fmtM(Math.abs(c1 - c0))}</span>)` : ''}`); }
+  if (b.k === 'tax') { const dt = n.incD * (taxF(n, v) - taxF(n, n.tax0)) / taxF(n, n.tax); out.push(Math.abs(dt) > 0.01 ? `<span class="${dt >= 0 ? 'pos' : 'neg'}">${dt >= 0 ? '+' : '−'}${fmtM(Math.abs(dt))} a day</span>` : 'normal'); }
+  else if (b.kind === '%') { const c0 = costsFor(n, nrm)[b.k], c1 = costsFor(n, nxt)[b.k], dd = c1 - c0; out.push(Math.abs(dd) > 0.01 ? `<span class="${dd > 0 ? 'neg' : 'pos'}">${dd > 0 ? '−' : '+'}${fmtM(Math.abs(dd))} a day</span>` : 'normal cost'); }
   const d = (x, lab, good, dig = 1) => { if (Math.abs(x) >= 0.05) out.push(`${lab} <span class="${(x > 0) === good ? 'pos' : 'neg'}">${x > 0 ? '+' : '−'}${Math.abs(x).toFixed(dig)}${lab === 'research speed' ? '%' : ' pts'}</span>`); };
   d(e1.growth - e0.growth, 'growth', true);
-  d(e1.jobless - e0.jobless, 'unemployment', false);
+  d(e1.jRaw - e0.jRaw, 'unemployment', false);
   d(e1.infl - e0.infl, 'inflation', false);
   d(e1.budgetUnrest - e0.budgetUnrest, 'unrest', false, 0);
   d((e1.res - e0.res) * 100, 'research speed', true, 0);
-  if (b.k === 'def') out.push(v > 100 ? `military strength <span class="pos">+${Math.round((v - 100) * 0.4)}%</span> recruits` : v < 100 ? `military strength <span class="neg">−${Math.round((100 - v) * 0.3)}%</span>` : 'normal readiness');
-  if (b.k === 'edu') out.push(`research <span class="${v >= 100 ? 'pos' : 'neg'}">${v >= 100 ? '+' : '−'}${Math.abs((v - 100) * 0.4).toFixed(0)}%</span>`);
+  if (b.k === 'def') out.push(v > 100 ? `military strength <span class="pos">+${Math.round((v - 100) * 0.4)}%</span> recruits` : v < 100 ? `military <span class="neg">−${Math.round(100 - v)}%</span>` : 'normal readiness');
+  if (b.k === 'edu') out.push(`research <span class="${v >= 100 ? 'pos' : 'neg'}">${v >= 100 ? '+' : '−'}${Math.abs((v - 100) * 0.8).toFixed(0)}%</span> · RP <span class="${v >= 100 ? 'pos' : 'neg'}">${v >= 100 ? '+' : '−'}${Math.abs((v - 100) * 0.03).toFixed(1)}/day</span>`);
+  if (b.k === 'infra' && v !== 100) out.push(`recruiting & bases <span class="${v > 100 ? 'pos' : 'neg'}">${Math.abs(Math.round((v - 100) * 0.5))}% ${v > 100 ? 'cheaper' : 'dearer'}</span>`);
   return out.join(' · ');
 }
 
@@ -66,21 +67,24 @@ function slider(n, b) {
 }
 
 function footer(n) {
-  const e = eqFor(n, values(n, true)), ub = Math.round(e.budgetUnrest);
+  const v = values(n, true), e = eqFor(n, v), ub = Math.round(e.budgetUnrest);
+  const sum = (o) => Object.values(o).reduce((a, x) => a + x, 0);
+  const net = n.netD + n.incD * (taxF(n, v.tax) / taxF(n, n.tax) - 1) - (sum(costsFor(n, v)) - sum(costsFor(n, n)));
   const cell = (k, v, cls) => `<div><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
   return `<div class="foot"><div class="sect" style="margin:0 0 6px">WHEN EVERYTHING HAS BUILT UP</div><div class="footg">
     ${cell('Growth', (e.growth >= 0 ? '+' : '') + e.growth.toFixed(1) + '%', e.growth >= 1 ? 'pos' : e.growth < 0 ? 'neg' : 'warn')}
     ${cell('Jobless', e.jobless.toFixed(1) + '%', e.jobless <= 6 ? 'pos' : e.jobless > 10 ? 'neg' : 'warn')}
     ${cell('Inflation', e.infl.toFixed(1) + '%', e.infl <= 4 && e.infl >= 0 ? 'pos' : e.infl > 8 ? 'neg' : 'warn')}
     ${cell('Unrest from the budget', (ub >= 0 ? '+' : '') + ub + ' pts', ub <= 0 ? 'pos' : ub > 5 ? 'neg' : 'warn')}
-    ${cell('Research speed', (e.res >= 1 ? '+' : '') + ((e.res - 1) * 100).toFixed(0) + '%', e.res >= 1 ? 'pos' : 'neg')}</div></div>`;
+    ${cell('Research speed', (e.res >= 1 ? '+' : '') + ((e.res - 1) * 100).toFixed(0) + '%', e.res >= 1 ? 'pos' : 'neg')}
+    ${cell('Budget', (net >= 0 ? '+' : '−') + fmtM(Math.abs(net)) + ' a day', net >= 0 ? 'pos' : 'neg')}</div></div>`;
 }
 
 function budget() {
   const n = me(); econ(n);
   const st = (k, v, cls) => `<div class="stat"><small>${k}</small><b class="${cls}">${v}</b></div>`;
-  return `<div class="grid4">${st('Treasury', fmtM(n.treasury), n.treasury >= 0 ? '' : 'neg')}${st('Income / day', '+' + fmtM(n.incD), 'pos')}${st('Costs / day', '−' + fmtM(n.costD), 'neg')}${st('Net / day', (n.netD >= 0 ? '+' : '−') + fmtM(Math.abs(n.netD)), n.netD >= 0 ? 'pos' : 'neg')}</div>
-    ${n.treasury < 0 ? `<div class="debt">National debt <b class="neg">${fmtM(-n.treasury)}</b> · Debt/GDP <b class="neg">${Math.round(debtRatio(n) * 100)}%</b> · credit ${creditRating(n)} · interest <b class="neg">−${fmtM(n.debtD)}/day</b> · unrest <b class="neg">+${Math.round(Math.min(30, debtRatio(n) * 25))}</b>. Growth, war wins, trade deals and market gains can pay it off.</div>` : ''}
+  return `<div class="grid4"><div class="stat"><small>Treasury</small><b class="${n.treasury >= 0 ? '' : 'neg'}">${fmtM(n.treasury)}</b><div class="sm pos">Trade +${fmtM(n.tradeD || 0)} a day</div></div>${st('Income / day', '+' + fmtM(n.incD), 'pos')}${st('Costs / day', '−' + fmtM(n.costD), 'neg')}${st('Net / day', (n.netD >= 0 ? '+' : '−') + fmtM(Math.abs(n.netD)), n.netD >= 0 ? 'pos' : 'neg')}</div>
+    ${n.treasury < 0 ? `<div class="debt">National debt <b class="neg">${fmtM(-n.treasury)}</b> · Debt/GDP <b class="neg">${Math.round(debtRatio(n) * 100)}%</b> · credit ${creditRating(n)} · interest <b class="neg">−${fmtM(n.debtD)}/day</b> · unrest <b class="neg">+${debtUnrest(n)}</b>. Growth, war wins, trade deals and market gains can pay it off.</div>` : ''}
     <div class="dim sm" style="margin:8px 0 2px">Green = normal range. Grey mark = where it is now. Changes build up over about ${BUILD_DAYS} days.${needsVote(n) ? ' Big changes need a vote in parliament.' : ''}</div>
     ${BUDGET.map((b) => slider(n, b)).join('')}<div id="bud-sum">${footer(n)}</div>`;
 }

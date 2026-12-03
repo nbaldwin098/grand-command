@@ -1,3 +1,4 @@
+import { devK } from './economy.js';
 // Armies: pathfinding, movement, land combat, occupation.
 import { airBonus } from './airforce.js';
 import { S, CELL } from './state.js';
@@ -26,7 +27,7 @@ export function addTroops(o, at, str) {
 export function recruit(o, at, str) {
   const n = S.NA[o], p = S.P[at];
   if (p.ctrl !== o || p.owner !== o) return false;
-  const cost = str * n.recCost;
+  const cost = str * n.recCost * devK(n);
   n.treasury -= cost;
   addTroops(o, at, str);
   return true;

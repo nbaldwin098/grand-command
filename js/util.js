@@ -102,6 +102,9 @@ export const SFX = {
   cap() { if (th('cap', 150)) { tone(440, 0.1, 'square', 0.08); tone(660, 0.2, 'square', 0.08, 1, 0.09); } },
   boom() { if (th('b', 90)) { noise(0.35, 1200, 80, 0.12); tone(80, 0.25, 'sine', 0.14, 0.5); } },
   buy() { tone(988, 0.07, 'square', 0.07); tone(1319, 0.12, 'square', 0.07, 1, 0.06); },
+  toast(good) { if (th('t', 400)) good ? (tone(880, 0.08, 'sine', 0.06), tone(1175, 0.12, 'sine', 0.06, 1, 0.07)) : tone(520, 0.09, 'sine', 0.05); },
+  explode() { noise(1.2, 900, 40, 0.3); tone(55, 1, 'sine', 0.25, 0.4); },
+  battle() { if (th('bt', 700)) { noise(0.18, 2200, 300, 0.05); noise(0.14, 1800, 200, 0.04, 0.12); } },
   event() { tone(660, 0.15, 'triangle', 0.12); tone(880, 0.2, 'triangle', 0.12, 1, 0.15); },
 };
 

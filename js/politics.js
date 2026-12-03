@@ -276,12 +276,14 @@ export function appoint(n, post) {
 }
 
 // ---- demands ----
+// Plain data (no functions) so demands survive save/load.
 const DEMANDS = [
-  (n) => ({ text: `Bring unemployment below ${(n.jobless - 1.4).toFixed(1)}%`, test: (x) => x.jobless < n.jobless - 1.4 }),
-  (n) => ({ text: `Bring inflation below ${Math.max(1, n.infl - 1).toFixed(1)}%`, test: (x) => x.infl < Math.max(1, n.infl - 1) }),
-  (n) => ({ text: `Get growth above ${(n.growth + 1).toFixed(1)}%`, test: (x) => x.growth > n.growth + 1 }),
-  (n) => ({ text: `Bring unrest below ${Math.max(5, Math.round(n.unrest - 5))}%`, test: (x) => x.unrest < Math.max(5, n.unrest - 5) }),
+  (n) => ({ text: `Bring unemployment below ${(n.jobless - 1.4).toFixed(1)}%`, k: 'jobless', lt: 1, v: n.jobless - 1.4 }),
+  (n) => ({ text: `Bring inflation below ${Math.max(1, n.infl - 1).toFixed(1)}%`, k: 'infl', lt: 1, v: Math.max(1, n.infl - 1) }),
+  (n) => ({ text: `Get growth above ${(n.growth + 1).toFixed(1)}%`, k: 'growth', lt: 0, v: n.growth + 1 }),
+  (n) => ({ text: `Bring unrest below ${Math.max(5, Math.round(n.unrest - 5))}%`, k: 'unrest', lt: 1, v: Math.max(5, n.unrest - 5) }),
 ];
+const demandMet = (x, d) => (d.lt ? x[d.k] < d.v : x[d.k] > d.v);
 
 export function tickPolitics(n) {
   const G = S.G;
@@ -316,7 +318,7 @@ export function tickPolitics(n) {
   // Demands
   if (n.demand) {
     n.demand.days--;
-    if (n.demand.test(n)) {
+    if (demandMet(n, n.demand)) {
       n.pp += 25; n.unrest = Math.max(0, n.unrest - 3);
       msg = `${n.demand.who} are happy: demand met (+25 political power).`;
       n.demand = null; n.demandCd = 90;

@@ -6,7 +6,6 @@ import { newGame, dayTick, stepDay } from './sim.js';
 import { moveArmies } from './military.js';
 import { moveShips } from './navy.js';
 import { moveWings } from './airforce.js';
-import { moveMissiles } from './missiles.js';
 import { econ, powerOf, powerRank } from './economy.js';
 import { declareWar, makePeace, warOf, frontInfo } from './diplomacy.js';
 import { spawn, orderMove, armyStr } from './military.js';
@@ -45,7 +44,7 @@ function frame(now) {
   const G = S.G;
   if (G && G.phase === 'play' && !G.paused && !G.mpause && !G.over) {
     const dd = dt * G.speed / 3; // 1x = 3 real seconds per game day
-    moveArmies(dd); moveShips(dd); moveWings(dd); moveMissiles(dd);
+    moveArmies(dd); moveShips(dd); moveWings(dd);
     acc += dd; G.tod = acc % 1;
     let g = 0;
     while (acc >= 1 && g++ < 3) { acc -= 1; G.tod = acc % 1; dayTick(); afterDay(); }

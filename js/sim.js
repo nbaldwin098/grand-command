@@ -17,6 +17,10 @@ import { neighNations } from './map.js';
 import { aiThink, aiWar } from './ai.js';
 import { seedNavies, moveShips, seaCombat } from './navy.js';
 import { SFX } from './util.js';
+import { tickEvents } from './events.js';
+import { saveGame } from './save.js';
+import { moveMissiles } from './missiles.js';
+import { econ } from './economy.js';
 
 export const dateStr = (d) => {
   const t = new Date(Date.UTC(2026, 11, 3) + d * 864e5);
@@ -69,6 +73,7 @@ export function newGame(me, opts = {}) {
   seedNavies();
   G.votes = []; G.justify = [];
   initNukes(); initAir(); initMissiles(); initMarket();
+  for (const n of S.NA) if (n.alive) { econ(n); n.growth = n.eq.growth; n.jobless = n.eq.jobless; n.infl = n.eq.infl; }
   if (!opts.quiet) {
     let tries = 0, made = 0;
     const meAl = S.NA[me] ? S.NA[me].al : -2;
@@ -117,9 +122,12 @@ export function dayTick() {
     NA[j.a].justify[j.b] = true;
     if (j.a === G.me) S.onToast && S.onToast(`War on ${NA[j.b].name} is justified. You can now declare war without the unjustified-war penalty.`, true);
   }
-  tickNukes(); tickAir(); tickMissiles(); tickMarket();
+  tickNukes(); tickAir(); moveMissiles(1); tickMissiles(); tickMarket();
   if (G.over) return;
+  tickEvents();
+  if (G.day % 30 === 0 && G.me >= 0) saveGame();
   combat(); occupy(); seaCombat();
+  if (G.me >= 0 && G.armies.some((a) => a.o === G.me && a.fight > 0)) SFX.battle();
   for (const w of G.wars) updateWar(w);
   for (const w of G.wars.slice()) aiWar(w);
   const sl = G.day % 5;

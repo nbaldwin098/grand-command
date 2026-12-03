@@ -215,6 +215,6 @@ export function aiThink(n) {
   aiNavy(n, wars);
   aiAir(n, wars);
   aiMissiles(n, wars);
-  if (wars.length && n.treasury > n.recCost * 10 && wingsOf(n.id).length < Math.max(1, n.A0 / 25) && R() < 0.1) buildWing(n.id);
+  if (wars.length && n.treasury > n.recCost * 10 && n.A0 >= 20 && wingsOf(n.id).length < (n.A0 >= 150 ? 4 : n.A0 >= 60 ? 2 : 1) && R() < 0.05) buildWing(n.id);
   if (wars.length && n.missiles < 3 && n.treasury > n.recCost * 6 && R() < 0.1) buyMissiles(n.id, 2);
 }

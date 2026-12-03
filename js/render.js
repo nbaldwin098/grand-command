@@ -30,15 +30,23 @@ export function initColors() {
   bakeWater();
 }
 
+// Saturated, flat country colours (World Command look). Cached per nation colour.
+function satCol(n) {
+  if (n._csk === n.hex) return n._cs;
+  const c = n.col, m = (c[0] + c[1] + c[2]) / 3;
+  n._cs = c.map((x) => clamp(m + (x - m) * 1.35 + 6, 0, 255)); n._csk = n.hex;
+  return n._cs;
+}
 function setProvColor(id) {
-  const p = S.P[id], c = S.NA[p.ctrl].col, v = 0.88 + 0.24 * hash('p' + id);
+  const p = S.P[id], c = satCol(S.NA[p.ctrl]), v = 0.965 + 0.07 * hash('p' + id);
   const f = (k) => pack(c[0] * v * k, c[1] * v * k, c[2] * v * k);
-  pc[id] = f(1); pcD[id] = f(0.42); pcS[id] = f(0.8); pcC[id] = f(0.62);
-  const o = S.NA[p.owner].col;
-  pcO[id] = pack(o[0] * v * 0.8, o[1] * v * 0.8, o[2] * v * 0.8);
+  pc[id] = f(1); pcD[id] = f(0.26); pcS[id] = f(0.8); pcC[id] = f(0.34);
+  const o = satCol(S.NA[p.owner]);
+  pcO[id] = pack(o[0] * v * 0.75, o[1] * v * 0.75, o[2] * v * 0.75);
   pctrl[id] = p.ctrl; pocc[id] = p.ctrl !== p.owner ? 1 : 0;
 }
 
+// Thick dark national borders (both sides darken = 2 cells), dark coast, thin province lines.
 function paintRect(x0, y0, x1, y1) {
   const { GW, GH, pgrid } = S;
   x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(GW - 1, x1); y1 = Math.min(GH - 1, y1);
@@ -47,24 +55,40 @@ function paintRect(x0, y0, x1, y1) {
     for (let x = x0; x <= x1; x++, i++) {
       const id = pgrid[i];
       if (id < 0) { u32[i] = 0; continue; }
-      let col = pc[id];
-      if (pocc[id] && (((x >> 1) + (y >> 1)) & 1)) col = pcO[id];
-      if (x < GW - 1) {
-        const r = pgrid[i + 1];
-        if (r < 0) col = pcC[id];
-        else if (r !== id) col = pctrl[r] !== pctrl[id] ? pcD[id] : pcS[id];
-      } else col = pcC[id];
-      if (y < GH - 1) {
-        const r = pgrid[i + GW];
-        if (r < 0) col = pcC[id];
-        else if (r !== id) {
-          const c2 = pctrl[r] !== pctrl[id] ? pcD[id] : pcS[id];
-          if (col === pc[id] || col === pcO[id]) col = c2;
-        }
-      }
+      const L = x > 0 ? pgrid[i - 1] : id, R = x < GW - 1 ? pgrid[i + 1] : id;
+      const U = y > 0 ? pgrid[i - GW] : id, D = y < GH - 1 ? pgrid[i + GW] : id;
+      const me = pctrl[id];
+      let col;
+      if (L < 0 || R < 0 || U < 0 || D < 0) col = pcC[id];
+      else if (pctrl[L] !== me || pctrl[R] !== me || pctrl[U] !== me || pctrl[D] !== me) col = pcD[id];
+      else if (R !== id || D !== id) col = pcS[id];
+      else col = pocc[id] && (((x >> 1) + (y >> 1)) & 1) ? pcO[id] : pc[id];
       u32[i] = col;
     }
   }
+}
+
+// Terrain-style view: procedural relief shading per province terrain, thin black borders.
+const TCOL = { Plains: [118, 160, 78], Hills: [150, 140, 90], Desert: [214, 186, 120], Jungle: [46, 120, 58], Mountains: [128, 118, 108], Tundra: [214, 226, 232], Forest: [62, 112, 60] };
+export function buildTerrain() {
+  const { GW, GH, pgrid, P } = S;
+  const cv2 = document.createElement('canvas'); cv2.width = GW; cv2.height = GH;
+  const x2 = cv2.getContext('2d'), im = x2.createImageData(GW, GH), u = new Uint32Array(im.data.buffer);
+  const nz = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const sm = (x, y) => { const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi; const a = nz(xi, yi), b = nz(xi + 1, yi), c2 = nz(xi, yi + 1), d = nz(xi + 1, yi + 1); return a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + d) * fx * fy; };
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = y * GW + x, id = pgrid[i]; if (id < 0) continue;
+    const t = P[id].terr, base = TCOL[t] || TCOL.Plains;
+    const rough = t === 'Mountains' ? 0.55 : t === 'Hills' ? 0.32 : t === 'Desert' ? 0.12 : 0.18;
+    const h = sm(x / 6, y / 6) * 0.6 + sm(x / 2.5, y / 2.5) * 0.4, h2 = sm((x + 1) / 6, (y + 1) / 6) * 0.6 + sm((x + 1) / 2.5, (y + 1) / 2.5) * 0.4;
+    let k = 1 + (h - h2) * rough * 6 + (h - 0.5) * rough * 0.5;
+    if (t === 'Mountains' && h > 0.72) k = 1.45;
+    const R = x < GW - 1 ? pgrid[i + 1] : id, D = y < GH - 1 ? pgrid[i + GW] : id;
+    if (R < 0 || D < 0) k *= 0.55;
+    else if ((R !== id && P[R].owner !== P[id].owner) || (D !== id && P[D].owner !== P[id].owner)) k = 0.18;
+    u[i] = pack(base[0] * k, base[1] * k, base[2] * k);
+  }
+  x2.putImageData(im, 0, 0); S.terrCv = cv2;
 }
 
 export function paintAll() {
@@ -299,7 +323,7 @@ export function render(now) {
   c.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
   c.fillStyle = DEEP_HEX;
   c.fillRect(0, 0, S.VW, S.VH);
-  c.strokeStyle = 'rgba(120,170,230,.08)';
+  c.strokeStyle = 'rgba(140,170,230,.05)';
   c.lineWidth = 1; c.beginPath();
   for (let lo = -180; lo <= 180; lo += 15) { const x = w2s(lo * Math.PI / 180 * 796, 0)[0]; c.moveTo(x, 0); c.lineTo(x, S.VH); }
   for (let la = -60; la <= 80; la += 15) { const y = w2s(0, proj(0, la)[1])[1]; c.moveTo(0, y); c.lineTo(S.VW, y); }
@@ -307,10 +331,10 @@ export function render(now) {
   const sc = cam.s * CELL;
   const ox = (S.X0 - cam.x) * cam.s + S.VW / 2, oy = (S.Y0 - cam.y) * cam.s + S.VH / 2;
   drawWater(c, now, ox, oy, sc);
-  c.imageSmoothingEnabled = sc < 1.8;
-  c.drawImage(rc, ox, oy, S.GW * sc, S.GH * sc);
+  c.imageSmoothingEnabled = sc < 1;
+  c.drawImage(S.terrMap && S.terrCv ? S.terrCv : rc, ox, oy, S.GW * sc, S.GH * sc);
   if (G && G.wars.length) {
-    c.save(); c.imageSmoothingEnabled = sc < 1.8;
+    c.save(); c.imageSmoothingEnabled = sc < 1;
     c.shadowColor = 'rgba(255,140,20,.98)';
     c.shadowBlur = (14 + Math.sin(now / 260) * 6) * (S.DPR > 1 ? 1.4 : 1.15);
     c.globalAlpha = 0.95;
@@ -329,15 +353,16 @@ export function render(now) {
   for (const n of S.NA) {
     if (!n.alive) continue;
     const co = S.CO[n.id], bw = (co.lb[2] - co.lb[0]) * cam.s;
-    if (bw < 70) continue;
+    if (bw < 46) continue;
     const [px, py] = w2s(co.ax, co.ay);
-    if (px < -100 || py < -30 || px > S.VW + 100 || py > S.VH + 30) continue;
-    const fs = clamp(bw / (n.name.length * 0.62), 11, 21);
-    c.font = `800 ${fs | 0}px system-ui,sans-serif`;
-    c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.75)';
-    c.fillStyle = n.id === G.me ? '#fff2c0' : 'rgba(255,255,255,.85)';
-    c.strokeText(n.name, px, py - (cam.s > 0.6 ? 16 : 0));
-    c.fillText(n.name, px, py - (cam.s > 0.6 ? 16 : 0));
+    if (px < -160 || py < -40 || px > S.VW + 160 || py > S.VH + 40) continue;
+    const fs = clamp(bw / (n.name.length * 0.6), 9, 34);
+    if (fs < 10 && n.id !== G.me) continue;
+    c.font = `900 ${fs | 0}px system-ui,sans-serif`;
+    c.lineJoin = 'round'; c.lineWidth = Math.max(3, fs / 4.5); c.strokeStyle = 'rgba(6,12,24,.85)';
+    c.fillStyle = n.id === G.me ? '#ffe9a8' : '#fff';
+    const ly = py - (cam.s > 0.6 ? 16 : 0);
+    c.strokeText(n.name, px, ly); c.fillText(n.name, px, ly);
   }
   if (cam.s > 0.42) {
     c.font = '800 12px system-ui,sans-serif';
@@ -369,6 +394,7 @@ export function render(now) {
       if (px < -30 || py < -30 || px > S.VW + 30 || py > S.VH + 30) continue;
       const mine = s.o === G.me, sel = G.selShip && G.selShip.id === s.id;
       const war = G.wars.some((w) => w.a === s.o || w.b === s.o);
+      if (!mine && !war && !sel && cam.s < 0.9) continue;
       if (small && !mine && !war && !sel) continue;
       if (s.fight > 0) {
         c.fillStyle = 'rgba(40,160,255,' + (0.3 + 0.3 * Math.sin(now / 90)) + ')';
@@ -393,32 +419,40 @@ export function render(now) {
       c.stroke(); c.setLineDash([]);
     }
   }
-  const stack = new Map();
+  const groups = new Map();
   for (const a of G.armies) {
+    const k = a.path.length && a.p > 0 ? 'm' + a.id : a.o + '_' + a.at;
+    const g = groups.get(k);
+    if (g) { g.str += a.str; g.list.push(a); if (a.fight > 0) g.fight = 1; } else groups.set(k, { a, str: a.str, list: [a], fight: a.fight > 0 ? 1 : 0 });
+  }
+  const atPid = new Map();
+  for (const g of groups.values()) {
+    const a = g.a;
     const [wx, wy] = armyPos(a);
     const [px, py] = w2s(wx, wy);
     if (px < -30 || py < -30 || px > S.VW + 30 || py > S.VH + 30) continue;
-    const mine = a.o === G.me, sel = G.selA && G.selA.includes(a);
+    const mine = a.o === G.me, sel = G.selA && g.list.some((x) => G.selA.includes(x));
     const war = G.wars.some((w) => w.a === a.o || w.b === a.o);
+    if (!mine && !war && !sel && cam.s < 0.9) continue;
     if (small && !mine && !war && !sel) continue;
-    const k = a.at + (a.path.length && a.p > 0 ? 'm' + a.id : '');
-    const idx = stack.get(k) || 0; stack.set(k, idx + 1);
+    const idx = atPid.get(a.at) || 0; atPid.set(a.at, idx + 1);
     const col = S.NA[a.o].hex;
-    const X = px + idx * (small ? 7 : 13), Y = py - (small ? 0 : 2) - idx * 2;
+    const X = px + idx * (small ? 7 : 16), Y = py - (small ? 0 : 2) - idx * 3;
     if (small) {
       c.fillStyle = col; c.fillRect(X - 3, Y - 3, 7, 6);
       c.lineWidth = 1; c.strokeStyle = '#000'; c.strokeRect(X - 3.5, Y - 3.5, 8, 7);
       if (sel) { c.strokeStyle = '#fff'; c.strokeRect(X - 6, Y - 6, 13, 12); }
       S.hits.push([X, Y, a, 12]); continue;
     }
-    const w = Math.max(26, String(Math.round(a.str)).length * 9 + 14), h = 18;
-    if (a.fight > 0) { c.fillStyle = 'rgba(255,60,40,' + (0.35 + 0.3 * Math.sin(now / 90)) + ')'; c.beginPath(); c.arc(X, Y, 20, 0, 6.3); c.fill(); }
+    a._gs = g.str; a._gf = g.fight;
+    const w = Math.max(26, String(Math.round(a._gs)).length * 9 + 14), h = 18;
+    if (a._gf > 0) { c.fillStyle = 'rgba(255,60,40,' + (0.35 + 0.3 * Math.sin(now / 90)) + ')'; c.beginPath(); c.arc(X, Y, 20, 0, 6.3); c.fill(); }
     c.fillStyle = col; c.fillRect(X - w / 2, Y - h / 2, w, h);
     const lm = (S.NA[a.o].col[0] * 0.3 + S.NA[a.o].col[1] * 0.59 + S.NA[a.o].col[2] * 0.11) > 150;
     c.lineWidth = 2; c.strokeStyle = sel ? '#fff' : '#000'; c.strokeRect(X - w / 2, Y - h / 2, w, h);
     if (sel) { c.lineWidth = 2; c.strokeStyle = '#ffd23f'; c.strokeRect(X - w / 2 - 3, Y - h / 2 - 3, w + 6, h + 6); }
     c.fillStyle = lm ? '#000' : '#fff'; c.font = '800 13px system-ui,sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(a.str), X, Y + 1);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(a._gs), X, Y + 1);
     S.hits.push([X, Y, a, Math.max(22, w / 2 + 6)]);
   }
   if (G.selA) {
@@ -450,7 +484,7 @@ export function render(now) {
 function drawAir(c, now) {
   const G = S.G, cam = S.cam;
   S.wingHits = [];
-  if (S.terrMap) {
+  if (S.terrMap && !S.terrCv) {
     c.font = '800 11px system-ui,sans-serif'; c.textAlign = 'center';
     const col = { Plains: '#cfe8a0', Hills: '#e8c88a', Desert: '#ffd36b', Jungle: '#6fdc7a', Mountains: '#d0d0d0', Tundra: '#bfe3ff' };
     for (const p of S.P) { const [x, y] = w2s(p.cx, p.cy); if (x < -10 || y < -10 || x > S.VW + 10 || y > S.VH + 10) continue; c.fillStyle = col[p.terr] || '#fff'; c.fillText(p.terr[0], x, y); }

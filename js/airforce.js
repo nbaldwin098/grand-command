@@ -1,3 +1,4 @@
+import { devK } from './economy.js';
 // Air force: air bases (home and hosted abroad), air wings, air support and air strikes.
 import { S } from './state.js';
 import { hyp, clamp } from './util.js';
@@ -19,7 +20,7 @@ export function initAir() {
     // A second home airfield in the largest other province for big countries.
     const own = S.P.filter((p) => p.c === n.id && p.id !== n.cap).sort((a, b) => b.n - a.n);
     if (own.length && n.A0 >= 25) n.homeBases.push(own[Math.floor(own.length / 2)].id);
-    const k = n.A0 >= 120 ? 4 : n.A0 >= 50 ? 3 : n.A0 >= 18 ? 2 : n.A0 >= 6 ? 1 : 0;
+    const k = n.A0 >= 100 ? 2 : n.A0 >= 30 ? 1 : 0;
     for (let i = 0; i < k; i++) spawnWing(n.id, n.homeBases[i % n.homeBases.length], 4 + Math.min(6, n.A0 / 30));
   }
 }
@@ -44,7 +45,7 @@ export function buildAirBase(o, pid) {
   const n = S.NA[o], p = S.P[pid];
   if (p.owner !== o || p.ctrl !== o) return 'Build air bases in provinces you own and control.';
   if (n.homeBases.includes(pid)) return 'There is already an air base here.';
-  const cost = n.recCost * 6;
+  const cost = n.recCost * 6 * devK(n);
   n.treasury -= cost; n.homeBases.push(pid); return null;
 }
 

@@ -15,6 +15,11 @@ export const BUDGET = [
 export const BUILD_DAYS = 21; // a budget change fully builds up in about three weeks
 
 const SHARE = { def: 0.05, edu: 0.03, soc: 0.045, infra: 0.03, emp: 0.035 };
+// Extra cost of moving a line off normal, per 100% of the tax base (World Command calibration:
+// +30% education/infrastructure/employment each cost about as much as 9 tax points; defence 40% saves ~4).
+const EXTRA = { def: 0.08, edu: 0.33, soc: 0.33, infra: 0.33, emp: 0.33 }; // per 100% of normal income
+// Tax income is not proportional: each point off normal moves income by 1.2% (-10 pts = -12%).
+export const taxF = (n, t) => (n.tax0 / 100) * Math.max(0.2, 1 + (t - n.tax0) * 0.012);
 
 // Offset (pts or %) of a line from the country's normal level.
 export function baseOf(n, k) { return k === 'tax' ? n.tax0 : k === 'intr' ? n.intr0 : 100; }
@@ -24,6 +29,8 @@ export function initBudget(n) {
   n.tax0 = Math.round(clamp(16 + n.free * 0.16 + (n.gpc > 30000 ? 6 : 0), 14, 42));
   n.intr0 = Math.round(clamp(2 + (100 - n.free) * 0.06, 1.5, 9) * 2) / 2;
   n.tax = n.tax0; n.intr = n.intr0;
+  // Baseline growth: developing economies grow fast, rich ones slowly.
+  n.g0 = clamp(6.5 - (Math.log10(Math.max(500, n.gpc || 10000)) - 3.6) * 4, 1.2, 7);
   for (const k of ['def', 'edu', 'soc', 'infra', 'emp']) n[k] = 100;
   n.tgt = {}; n.bstart = {}; n.bday = {};
   for (const b of BUDGET) { n.tgt[b.k] = n[b.k]; n.bstart[b.k] = n[b.k]; n.bday[b.k] = 0; }
@@ -62,21 +69,28 @@ export function powerRank(id) {
 export const powerLabel = (r) => (r <= 3 ? 'Superpower' : r <= 15 ? 'Great power' : r <= 40 ? 'Regional power' : 'Minor power');
 
 // Steady-state economy for a set of budget values (used for the live numbers and the slider previews).
+// Additive slider effects on a baseline, like World Command. Calibration (per slider vs normal):
+// tax -10 pts: growth +0.6, unrest -6 · interest +3: growth -0.6, inflation -2.4, jobless +0.4
+// infrastructure +30%: growth +0.9 · education +30%: research +24% · employment +30%: inflation +0.6, jobless -1.8
+// social security -10%: unrest +3 · growth itself pulls unemployment down.
 export function eqFor(n, v) {
   const pm = n.pmod || {};
   const t = v.tax - n.tax0, i = v.intr - n.intr0;
   const d = v.def - 100, e = v.edu - 100, so = v.soc - 100, f = v.infra - 100, em = v.emp - 100;
-  const growth = clamp(1.4 + f * 0.012 + e * 0.006 - i * 0.3 - t * 0.1 + em * 0.004 + (pm.growth || 0) + (n.tradeG || 0), -8, 9);
-  const jobless = clamp(7.5 + i * 0.45 - em * 0.06 - growth * 0.45 + (pm.jobless || 0), 1.5, 40);
-  const infl = clamp(2.6 - i * 0.6 + d * 0.004 + em * 0.012 + so * 0.006 + debtRatio(n) * 4 + (pm.infl || 0), -2, 40);
-  const budgetUnrest = t * 1.0 - so * 0.08;
-  const res = 1 + e * 0.004 + f * 0.0015 + (n.mod ? n.mod.res : 0) + (pm.res || 0);
-  return { growth, jobless, infl, budgetUnrest, res };
+  const g0 = n.g0 != null ? n.g0 : 2;
+  const growth = clamp(g0 - t * 0.06 - i * 0.2 + f * 0.03 + (pm.growth || 0) + (n.tradeG || 0), -8, 12);
+  const jRaw = 5.5 + i * 0.133 - em * 0.06 - (growth - 2) * 0.6 + (pm.jobless || 0);
+  const jobless = clamp(5.5 + i * 0.133 - em * 0.06 - (growth - 2) * 0.6 + (pm.jobless || 0), 0.2, 40);
+  const infl = clamp(3.4 - i * 0.8 + em * 0.02 + d * 0.004 + so * 0.01 + Math.min(4, debtRatio(n) * 1.5) + (pm.infl || 0), -3, 40);
+  const budgetUnrest = t * 0.6 - so * 0.3;
+  const res = 1 + e * 0.008 + f * 0.0015 + (n.mod ? n.mod.res : 0) + (pm.res || 0);
+  return { growth, jobless, jRaw, infl, budgetUnrest, res };
 }
 
 export function costsFor(n, v) {
   const r = {};
-  for (const k in SHARE) r[k] = n.daily * SHARE[k] * (v[k] / 100);
+  const tb = (n.taxBase || n.daily * 4) * n.tax0 / 100;
+  for (const k in SHARE) r[k] = n.daily * SHARE[k] + tb * EXTRA[k] * (v[k] - 100) / 100;
   return r;
 }
 
@@ -97,6 +111,9 @@ export function ppRate(n) {
 }
 
 // National debt as a share of yearly GDP.
+// Infrastructure makes recruiting and building cheaper (+30% = 15% cheaper).
+export const devK = (n) => clamp(1 - ((n.infra || 100) - 100) * 0.005, 0.5, 1.5);
+export const debtUnrest = (n) => Math.round(Math.min(20, debtRatio(n) * 12));
 export const debtRatio = (n) => (n.treasury < 0 ? -n.treasury / Math.max(1, n.gdp * (n.gi || 1)) : 0);
 export function creditRating(n) { const r = debtRatio(n); return r < 0.3 ? 'AAA' : r < 0.6 ? 'AA' : r < 0.9 ? 'A' : r < 1.2 ? 'BBB' : r < 1.6 ? 'BB' : 'B'; }
 
@@ -114,7 +131,9 @@ export function econ(n) {
   if (S.TRD) for (let i = 0; i < N; i++) if (S.TRD[n.id * N + i]) trade += 0.015;
   const band = unrestBand(n.unrest).i;
   const unF = 1 - n.unrest * 0.003 - (band >= 2 ? 0.1 : 0);
-  n.incD = inc * (n.tax / 100) * n.gi * unF * (1 + (n.mod ? n.mod.inc : 0) + (pm.inc || 0) + Math.min(0.12, trade)) * (1 - Math.min(0.35, san));
+  n.taxBase = inc * n.gi * unF * (1 - Math.min(0.35, san));
+  n.tradeD = inc * taxF(n, n.tax) * n.gi * unF * Math.min(0.12, trade) * (1 - Math.min(0.35, san));
+  n.incD = inc * taxF(n, n.tax) * n.gi * unF * (1 + (n.mod ? n.mod.inc : 0) + (pm.inc || 0) + Math.min(0.12, trade)) * (1 - Math.min(0.35, san));
   let army = 0; if (G) for (const a of G.armies) if (a.o === n.id) army += a.str;
   n.army = army;
   const c = costsFor(n, n);
@@ -145,7 +164,7 @@ export function econ(n) {
   if (n.facUnrest) why.push([Math.round(n.facUnrest), 'angry factions']);
   if (n.subUnrest) why.push([Math.round(n.subUnrest), 'sub-ideology']);
   const dr = debtRatio(n);
-  if (dr > 0.05) why.push([Math.round(Math.min(30, dr * 25)), `national debt (${Math.round(dr * 100)}% of GDP)`]);
+  if (dr > 0.05) why.push([Math.round(Math.min(20, dr * 12)), `national debt (${Math.round(dr * 100)}% of GDP)`]);
   if (n.angry) why.push([Math.round(n.angry), 'broken promises']);
   const warEx = (n.warEx || 0) * 0.25;
   n.why = why;

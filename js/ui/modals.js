@@ -9,6 +9,7 @@ import { orderWing, recallWing, buildAirBase } from '../airforce.js';
 import { fireMissile } from '../missiles.js';
 import { launchNuke } from '../nuclear.js';
 import { dateStr } from '../sim.js';
+import { storyView, storyPick } from '../events.js';
 import { toast, navBadges, hudUpdate } from './hud.js';
 import { makeHighlight, focusNation, camTo } from '../render.js';
 import { me, nm, btn, natCard, spend } from './widgets.js';
@@ -81,6 +82,7 @@ function showEvent() {
   else if (e.type === 'white') ev = { title: 'Peace offer', html: `<div class="card">${nm(e.ai)} offers a white peace.</div>`, btns: [['yes', 'Accept', 'or'], ['no', 'Refuse']], e };
   else if (e.type === 'ally') ev = { title: 'Alliance offer', html: `<div class="card">${nm(e.from)} invites you to form an alliance.</div>`, btns: [['yes', 'Accept', 'or'], ['no', 'Decline']], e };
   else if (e.type === 'base') ev = { title: 'Air base request', html: `<div class="card">${nm(e.from)} asks to open an air base in your country. It extends their air force's reach.</div>`, btns: [['yes', 'Allow', 'or'], ['no', 'Refuse']], e };
+  else if (e.type === 'story') ev = { ...storyView(e), e };
   if (!ev) return showEvent();
   S.M = { id: 'ev', tab: null, ev }; G.mpause = true; renderModal(); SFX.event(); checkEvents();
 }
@@ -107,7 +109,8 @@ function evButton(v) {
     if (!spend(me(), WAR_PP)) { toast('Not enough political power.'); return; }
     declareWar(G.me, e.target, false, null, { betray: e.kind === 'ally', brokeNap: e.kind === 'nap' });
   }
-  if (e.type === 'nuke' && v === 'yes') { launchNuke(G.me, e.target); return; }
+  if (e.type === 'nuke' && v === 'yes') { SFX.explode(); launchNuke(G.me, e.target); return; }
+  if (e.type === 'story') { const [h, g] = storyPick(e, v); toast(h, g); checkEvents(); hudUpdate(); return; }
   if (e.type === 'call' && v === 'yes') { me().pp = Math.max(0, me().pp - WAR_PP); declareWar(G.me, e.foe, false, e.ally); }
   if (e.type === 'demand' && v === 'yes') makePeace(G.me, e.ai, e.dem);
   if (e.type === 'white' && v === 'yes') makePeace(G.me, e.ai, []);

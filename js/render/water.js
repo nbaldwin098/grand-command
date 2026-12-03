@@ -2,10 +2,10 @@
 import { S } from '../state.js';
 import { pack } from '../util.js';
 
-const DEEP = [4, 21, 42];
-const MID = [8, 54, 92];
-const SHAL = [26, 140, 158];
-const LITTORAL = [70, 200, 196];
+const DEEP = [12, 24, 52];
+const MID = [16, 34, 70];
+const SHAL = [26, 52, 98];
+const LITTORAL = [44, 82, 134];
 const FOAM = [230, 245, 255];
 
 let waterCv, foamCv, noiseCv, baked = false;
@@ -104,7 +104,7 @@ export function bakeWater() {
   baked = true;
 }
 
-export const DEEP_HEX = '#04152a';
+export const DEEP_HEX = '#0c1834';
 
 export function drawWater(c, now, ox, oy, sc) {
   if (!baked) return;
@@ -115,7 +115,7 @@ export function drawWater(c, now, ox, oy, sc) {
   // Scrolling soft-light shimmer.
   const t = now * 0.018;
   c.globalCompositeOperation = 'soft-light';
-  c.globalAlpha = 0.45;
+  c.globalAlpha = 0.22;
   const nw = 256 * Math.max(0.6, sc * 0.9);
   const oxn = ox + (t % nw) - nw, oyn = oy + ((t * 0.55) % nw) - nw;
   const W = S.GW * sc + nw * 2, H = S.GH * sc + nw * 2;
@@ -124,7 +124,7 @@ export function drawWater(c, now, ox, oy, sc) {
   }
   c.globalCompositeOperation = 'source-over';
   // Pulsing coastal foam.
-  c.globalAlpha = 0.45 + 0.25 * Math.sin(now / 700);
+  c.globalAlpha = 0.18 + 0.1 * Math.sin(now / 700);
   c.drawImage(foamCv, ox, oy, S.GW * sc, S.GH * sc);
   c.globalAlpha = 1;
   c.restore();

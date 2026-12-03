@@ -1,3 +1,4 @@
+import { SFX } from '../util.js';
 // Left nav, bottom bar (treasury, PP, date), news and toasts.
 import { S } from '../state.js';
 import { $, $$, fmtM } from '../util.js';
@@ -24,7 +25,21 @@ export const NAV = [
   ['more', 'More'],
 ];
 
-export const flag = (n) => `<span class="fl" style="background:${typeof n === 'number' ? S.NA[n].hex : n}"></span>`;
+// Flags: a colour swatch, or the player's custom pattern.
+export function flagBg(n) {
+  const f = n.cflag; if (!f) return n.hex;
+  const [a, b, c] = f.c;
+  switch (f.p) {
+    case 'v3': return `linear-gradient(90deg,${a} 33.3%,${b} 33.3% 66.6%,${c} 66.6%)`;
+    case 'h3': return `linear-gradient(180deg,${a} 33.3%,${b} 33.3% 66.6%,${c} 66.6%)`;
+    case 'h2': return `linear-gradient(180deg,${a} 50%,${b} 50%)`;
+    case 'cross': return `linear-gradient(90deg,transparent 28%,${b} 28% 42%,transparent 42%),linear-gradient(180deg,${a} 42%,${b} 42% 58%,${a} 58%)`;
+    case 'diag': return `linear-gradient(135deg,${a} 50%,${b} 50%)`;
+    case 'circle': return `radial-gradient(circle at 50% 50%,${b} 26%,${a} 28%)`;
+    default: return a;
+  }
+}
+export const flag = (n) => `<span class="fl" style="background:${typeof n === 'number' ? flagBg(S.NA[n]) : n}"></span>`;
 
 export function news(h) {
   if (S.G) S.G.news.push(h);
@@ -39,6 +54,7 @@ export function toast(h, good) {
   const e = document.createElement('div'); e.className = 'tst' + (good ? ' good' : ''); e.innerHTML = h; box.appendChild(e);
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => e.remove(), 5000);
+  SFX.toast(good);
 }
 
 export function buildNav() {

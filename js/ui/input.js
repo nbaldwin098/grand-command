@@ -6,6 +6,7 @@ import { orderMove, canEnter } from '../military.js';
 import { orderShip, canShipEnter, carrierStrike } from '../navy.js';
 import { w2s, s2w, zoomAt, clampCam, focusNation, worldFit, paintAll, paintFront, updateLabels, makeHighlightMulti, resize, barH } from '../render.js';
 import { newGame } from '../sim.js';
+import { hasSave, readSave, applySave, saveGame } from '../save.js';
 import { buildNav, buildBar, hudUpdate, hudHide, flag } from './hud.js';
 import { openModal, closeModal, selectProv, selectArmies, selectShip, clearSel, actAll, renderModal, modeTap, setMode, sliderLive, sliderCommit, checkEvents } from './modals.js';
 
@@ -176,9 +177,10 @@ export function pickNation(id, focus) {
     <div class="btns" style="margin-top:8px">
       <button class="b or" id="go-lead">Lead ${n.name}</button>
       <button class="b" id="go-list">All countries</button>
-    </div>`;
+    </div>${hasSave() ? `<button class="b cont" id="go-cont">▶ Continue: ${hasSave().name} · ${hasSave().date}</button>` : ''}`;
   $('#go-lead').onclick = () => startGame(id);
   $('#go-list').onclick = () => openModal('pickl');
+  const gc = $('#go-cont'); if (gc) gc.onclick = () => continueGame();
 }
 
 export function toPick() {
@@ -204,6 +206,23 @@ export function startGame(id, opts) {
   SFX.ok();
 }
 
+export function continueGame() {
+  const d = readSave(); if (!d) return false;
+  setTimeout(barH, 60);
+  newGame(d.me, { quiet: true });
+  applySave(d);
+  const G = S.G;
+  G.phase = 'play'; G.paused = false; G.mpause = false; G.over = false;
+  G.selA = null; G.sel = null; G.selShip = null; G.mode = null; S.hl = null; S.M = null;
+  paintAll(); paintFront(); updateLabels();
+  hudHide(false); buildNav(); buildBar(); hudUpdate(); checkEvents();
+  focusNation(d.me, 0.55);
+  SFX.ok();
+  return true;
+}
+
 export function wireUi() {
-  S.ui = { toPick, pickNation, startGame, openModal, closeModal };
+  S.ui = { toPick, pickNation, startGame, openModal, closeModal, continueGame };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+  window.addEventListener('pagehide', () => saveGame());
 }
