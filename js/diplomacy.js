@@ -4,7 +4,7 @@ import { SFX } from './util.js';
 import { allied, atWar } from './relations.js';
 import { armyStr } from './military.js';
 import { WAR_PP } from './catalog.js';
-import { ppRate } from './economy.js';
+import { ppRate, transferLand } from './economy.js';
 import { TERR_MOD } from './catalog.js';
 
 export { allied, atWar, WAR_PP };
@@ -157,7 +157,9 @@ export function makePeace(a, b, demands) {
   const w = warOf(a, b); if (!w) return;
   const winner = demands && demands.length ? S.P[demands[0]].ctrl : -1;
   for (const pid of (demands || [])) {
-    const p = S.P[pid]; p.owner = winner; p.ctrl = winner; p.occ = 0;
+    const p = S.P[pid];
+    if (winner >= 0 && p.owner !== winner) transferLand(p, winner);
+    else { p.ctrl = winner >= 0 ? winner : p.ctrl; p.occ = 0; }
     p.unrest = Math.max(p.unrest || 0, 55);
     if (S.NA[winner]) S.NA[winner].unrest = Math.min(100, (S.NA[winner].unrest || 0) + 2);
     (S.G.pdirty || (S.G.pdirty = new Set())).add(pid);

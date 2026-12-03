@@ -1,4 +1,5 @@
 import { devBonus } from './build.js';
+import { gdpOf } from './goods.js';
 import { ZERO, Z } from './config.js';
 // Budget, build-up, growth, unrest and manpower.
 import { S } from './state.js';
@@ -80,10 +81,13 @@ export function eqFor(n, v) {
   const t = v.tax - n.tax0, i = v.intr - n.intr0;
   const d = v.def - 100, e = v.edu - 100, so = v.soc - 100, f = v.infra - 100, em = v.emp - 100;
   const g0 = n.g0 != null ? n.g0 : 2;
-  const growth = clamp(g0 - t * 0.06 - i * 0.2 + f * 0.03 + (pm.growth || 0) + (n.tradeG || 0), -8, 12);
+  // No hard cap. Growth comes from policy, trade, gifts, politics and calm.
+  // Faster growth does not raise inflation or debt.
+  const calm = (50 - (n.unrest || 0)) * 0.05; // 0 unrest ≈ +2.5 pts, 100 unrest ≈ −2.5
+  const growth = g0 - t * 0.06 - i * 0.2 + f * 0.03 + (pm.growth || 0) + (n.tradeG || 0) + (n.giftG || 0) + (n.warG || 0) + calm;
   const jRaw = 5.5 + i * 0.133 - em * 0.06 - (growth - 2) * 0.6 + (pm.jobless || 0);
-  const jobless = clamp(5.5 + i * 0.133 - em * 0.06 - (growth - 2) * 0.6 + (pm.jobless || 0), 0.2, 40);
-  const infl = clamp(3.4 - i * 0.8 + em * 0.02 + d * 0.004 + so * 0.01 + Math.min(4, debtRatio(n) * 1.5) + (pm.infl || 0), -3, 40);
+  const jobless = Math.max(0, jRaw);
+  const infl = 3.4 - i * 0.8 + em * 0.02 + d * 0.004 + so * 0.01 + Math.min(4, debtRatio(n) * 1.5) + (pm.infl || 0);
   const budgetUnrest = t * 0.6 - so * 0.3;
   const res = 1 + e * 0.008 + f * 0.0015 + (n.mod ? n.mod.res : 0) + (pm.res || 0);
   return { growth, jobless, jRaw, infl, budgetUnrest, res };
@@ -172,7 +176,7 @@ export function econ(n) {
   n.why = why;
   eq.unrest = clamp(14 + why.reduce((s, w) => s + w[0], 0) + warEx + wars * 1.5, 0, 100);
   n.eq = eq;
-  n.rpD = (0.8 + Math.log10(Math.max(10, n.gdp)) * 0.55) * eq.res * (n.rpBoost || 1) * (band >= 1 ? 0.9 : 1);
+  n.rpD = (0.8 + Math.log10(Math.max(10, gdpOf(n) || n.gdp || 10)) * 0.55) * eq.res * (n.rpBoost || 1) * (band >= 1 ? 0.9 : 1);
 }
 
 export function tickEconomy(n) {
@@ -183,13 +187,21 @@ export function tickEconomy(n) {
   n.rp += n.rpD * 0.5;
   const k = 0.03; // settles in a few weeks
   n.growth += (n.eq.growth - n.growth) * k;
-  n.jobless += (n.eq.jobless - n.jobless) * k;
+  n.jobless = Math.max(0, n.jobless + (n.eq.jobless - n.jobless) * k);
   n.infl += (n.eq.infl - n.infl) * k;
   n.unrest += (n.eq.unrest - n.unrest) * 0.04;
+  n.giftG = Math.max(0, (n.giftG || 0) * 0.985);
+  n.warG = Math.max(0, (n.warG || 0) * 0.992);
   const wars = S.G.wars.some((w) => w.a === n.id || w.b === n.id);
   n.warEx = wars ? Math.min(81, (n.warEx || 0) + 0.12 * (n.gov === 'dem' ? 1.3 : 1)) : Math.max(0, (n.warEx || 0) - 0.15);
-  n.gi *= 1 + n.growth * (ZERO ? Z.growMul : 1) / 100 / 365;
-  n.pop *= 1 + n.popG / 100 / 365;
+  const rate = n.growth * (ZERO ? Z.growMul : 1) / 100 / 365;
+  if (Number.isFinite(rate) && rate > -0.9) n.gi *= 1 + rate;
+  if (!Number.isFinite(n.gi) || n.gi <= 0) n.gi = 1;
+  const popR = (n.popG || 0) / 100 / 365;
+  if (Number.isFinite(popR) && popR > -0.9) n.pop *= 1 + popR;
+  if (!Number.isFinite(n.pop) || n.pop < 1) n.pop = 1;
+  n.gpc = gdpOf(n) * 1e6 / n.pop;
+  n.daily = (n.gdp || 0) / 365;
   if (S.G.day % 7 === 0) {
     n.hist.str.push(n.army || 0);
     n.hist.man.push(readyMan(n));
@@ -213,4 +225,37 @@ export function econRating(n) {
   else { score -= 1; items.push(['bad', 'High unemployment', `(${j.toFixed(1)}% jobless)`]); }
   const label = score >= 3 ? 'Booming' : score >= 1 ? 'Healthy' : score >= -1 ? 'Under pressure' : 'In crisis';
   return { label, items, cls: score >= 1 ? 'pos' : score >= -1 ? 'warn' : 'neg' };
+}
+
+// Move a province's current GDP, production and people to the winner, and give
+// a short conquest growth boost. Occupation alone does not call this — peace does.
+export function transferLand(p, toId) {
+  if (!p || toId < 0) return 0;
+  const fromId = p.owner;
+  const from = S.NA[fromId], to = S.NA[toId];
+  if (!to || !to.alive) return 0;
+  if (fromId === toId) { p.ctrl = toId; p.occ = 0; return 0; }
+  const fromCells = S.P.reduce((s, x) => s + (x.owner === fromId ? x.n : 0), 0) || 1;
+  const share = p.n / fromCells;
+  const chunkGdp = from && from.alive ? gdpOf(from) * share : (p.val || 0) * p.n;
+  const chunkPop = from && from.alive ? (from.pop || 0) * share : 0;
+  if (from && from.alive) {
+    const fGi = from.gi || 1;
+    from.gdp = Math.max(1, (gdpOf(from) - chunkGdp) / fGi);
+    from.pop = Math.max(1000, (from.pop || 0) - chunkPop);
+    from.daily = from.gdp / 365;
+    from._mix = null;
+  }
+  const tGi = to.gi || 1;
+  to.gdp = Math.max(1, (gdpOf(to) + chunkGdp) / tGi);
+  to.pop = (to.pop || 0) + chunkPop;
+  to.daily = to.gdp / 365;
+  to._mix = null;
+  to.warG = (to.warG || 0) + 0.35 + share * 3;
+  // Store base (pre-growth-index) tax weight so income() can apply the winner's gi.
+  p.val = (chunkGdp / tGi) / Math.max(1, p.n);
+  p.owner = toId;
+  p.ctrl = toId;
+  p.occ = 0;
+  return chunkGdp;
 }

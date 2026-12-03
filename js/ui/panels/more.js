@@ -1,9 +1,10 @@
-// "More" grid and its small panels: wars, alliances, rankings, news, terrain, settings, help, suggestions, change country, trade, leaderboard.
+// "More" grid and its small panels: wars, alliances, military and world rankings, news, terrain, settings, help, suggestions, change country, trade, leaderboard.
 import { S } from '../../state.js';
 import { PFX } from '../../config.js';
-import { AU, setSnd, fmtM, SFX } from '../../util.js';
+import { AU, setSnd, fmtM, fmtPct, SFX } from '../../util.js';
 import { TERR_MOD } from '../../catalog.js';
 import { powerOf } from '../../economy.js';
+import { gdpOf, worldGdp } from '../../goods.js';
 import { warMood } from '../../diplomacy.js';
 import { atWar } from '../../relations.js';
 import { nukeStatus } from '../../nuclear.js';
@@ -15,9 +16,10 @@ import { saveGame, hasSave, leaderboard, scoreOf } from '../../save.js';
 import { buildTerrain } from '../../render.js';
 
 const TILES = [
-  ['wars', 'Wars', '⚔'], ['als', 'Alliances', '🤝'], ['rank', 'Rankings', '🏆'], ['news', 'News', '📰'],
-  ['terr', 'Terrain map', '⛰'], ['set', 'Settings', '⚙'], ['help', 'Help', '?'], ['sug', 'Suggestion box', '✉'],
-  ['chg', 'Change country', '⇄'], ['trade', 'Trade · stocks', '📈'], ['lead', 'Leaderboard', '★'], ['cust', 'Customise nation', '🎨'],
+  ['wars', 'Wars', '⚔'], ['als', 'Alliances', '🤝'], ['rank', 'Rankings', '🏆'], ['wrank', 'World rankings', '🌐'],
+  ['news', 'News', '📰'], ['terr', 'Terrain map', '⛰'], ['set', 'Settings', '⚙'], ['help', 'Help', '?'],
+  ['sug', 'Suggestion box', '✉'], ['chg', 'Change country', '⇄'], ['trade', 'Trade · stocks', '📈'],
+  ['lead', 'Leaderboard', '★'], ['cust', 'Customise nation', '🎨'],
 ];
 export const MORE = {
   title: 'More', help: 'Everything that is not on the left bar.',
@@ -42,9 +44,17 @@ function sub(k) {
   }
   if (k === 'cust') return customBody(back());
   if (k === 'rank') {
-    const by = k === 'rank' ? (n) => powerOf(n) : (n) => S.P.filter((p) => p.owner === n.id).length;
-    const rows = S.NA.filter((n) => n.alive).map((n) => [n, by(n)]).sort((a, b) => b[1] - a[1]).slice(0, 30);
-    return back() + sect(k === 'rank' ? 'MILITARY POWER' : 'PROVINCES HELD') + rows.map(([n, s], i) => `<div class="row ${n.id === G.me ? 'me' : ''}" data-a="pickn" data-v="${n.id}"><b style="width:28px">${i + 1}</b>${flag(n.id)}<div style="flex:1"><b>${n.name}</b><div class="sm dim">☢ ${nukeStatus(n)}</div></div><b>${s}</b></div>`).join('');
+    const rows = S.NA.filter((n) => n.alive).map((n) => [n, powerOf(n)]).sort((a, b) => b[1] - a[1]).slice(0, 30);
+    return back() + sect('MILITARY POWER') + rows.map(([n, s], i) => `<div class="row ${n.id === G.me ? 'me' : ''}" data-a="pickn" data-v="${n.id}"><b style="width:28px">${i + 1}</b>${flag(n.id)}<div style="flex:1"><b>${n.name}</b><div class="sm dim">☢ ${nukeStatus(n)}</div></div><b>${s}</b></div>`).join('');
+  }
+  if (k === 'wrank') {
+    const world = worldGdp() || 1;
+    const all = S.NA.filter((n) => n.alive).map((n) => [n, gdpOf(n)]).sort((a, b) => b[1] - a[1]);
+    const rows = all.slice(0, 40);
+    const meRank = all.findIndex(([n]) => n.id === G.me) + 1;
+    const line = ([n, g], i) => `<div class="row ${n.id === G.me ? 'me' : ''}" data-a="pickn" data-v="${n.id}"><b style="width:28px">${i + 1}</b>${flag(n.id)}<div style="flex:1"><b>${n.name}</b><div class="sm dim">${fmtPct(n.growth)} growth · ${(g / world * 100).toFixed(1)}% of world</div></div><b>${fmtM(g)}</b></div>`;
+    const yours = (meRank > 40 && meRank > 0) ? sect('YOUR RANK') + line(all[meRank - 1], meRank - 1) : '';
+    return back() + sect('WORLD GDP') + rows.map((r, i) => line(r, i)).join('') + yours;
   }
   if (k === 'news') return back() + (G.news.length ? G.news.slice(-40).reverse().map((h) => `<div class="row sm">${h}</div>`).join('') : card('No news yet.'));
   if (k === 'terr') return back() + `<div class="btns" style="margin-bottom:8px">${btn(S.terrMap ? 'Hide terrain on the map' : 'Show terrain on the map', 'terrmap', null, 'or')}</div>` + card(Object.entries(TERR_MOD).map(([t, m]) => `<div class="row0"><span>${t}</span><b class="${m > 0 ? 'neg' : 'pos'}">${m ? `−${Math.round(m * 100)}% attacker speed` : 'no penalty'}</b></div>`).join(''), 'TERRAIN');

@@ -1,12 +1,13 @@
 // Boot the game, run the frame loop, and expose a test hook.
 import { S, Q } from './state.js';
-import { $, tick, ac } from './util.js';
+import { $, tick, ac, fmtM } from './util.js';
 import { buildWorld } from './map.js';
 import { newGame, dayTick, stepDay } from './sim.js';
 import { moveArmies } from './military.js';
 import { moveShips } from './navy.js';
 import { moveWings } from './airforce.js';
-import { econ, powerOf, powerRank } from './economy.js';
+import { econ, powerOf, powerRank, eqFor, transferLand, tickEconomy } from './economy.js';
+import { mixOf, gdpOf, livePrices, worldOut, isOilProducer } from './goods.js';
 import { declareWar, makePeace, warOf, frontInfo } from './diplomacy.js';
 import { spawn, orderMove, armyStr } from './military.js';
 import { aiThink, aiArmies } from './ai.js';
@@ -112,6 +113,7 @@ window.__GC = {
   armyStr, warOf, renderModal, dayTick, paintAll, pickNation, worldFit,
   uiPad, zoomAt, clampCam, frontInfo, powerOf, powerRank, afterDay,
   S, step() { stepDay(); afterDay(); },
+  mixOf, gdpOf, livePrices, worldOut, isOilProducer, eqFor, transferLand, tickEconomy, fmtM, econ,
   get fps() { return window.__gcLastMs; },
   stopCam() { S.camT = null; },
   setCam(x, y, s) { S.cam.x = x; S.cam.y = y; if (s != null) S.cam.s = s; S.camT = null; clampCam(); },

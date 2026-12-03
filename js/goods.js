@@ -1,7 +1,8 @@
-// Countries produce food, commodities and services from their real economies.
+// Countries produce food, commodities, oil and services from a 30/30/20/20
+// split of starting GDP, then skewed to what each country really makes.
 // Surplus is sold for daily income; shortages are imported at a cost.
-// Oil output (a slice of commodities for producers) also prices the oil stock.
 // The market lists World index, Oil, Food and Commodities — not services.
+// A war involving a major oil producer raises the oil price.
 import { S } from './state.js';
 import { clamp } from './util.js';
 import { atWar } from './relations.js';
@@ -34,21 +35,30 @@ const SVC_H = {
   'Netherlands': 0.12, 'South Korea': 0.10, 'China': 0.08, 'Canada': 0.10, 'Australia': 0.10,
 };
 
-function gdpOf(n) { return n.alive ? (n.gdp * (n.gi || 1)) : 0; }
+export function gdpOf(n) { return n && n.alive ? (n.gdp * (n.gi || 1)) : 0; }
+export const isOilProducer = (n) => !!(n && OIL.has(n.name));
 export function worldGdp() { return S.NA.reduce((s, n) => s + gdpOf(n), 0); }
 
-// Share of output in food / commodities / services (always sums to 1).
+const OIL_H = {
+  'Saudi Arabia': 0.28, 'Russia': 0.18, 'Iran': 0.16, 'Iraq': 0.16, 'Kuwait': 0.18,
+  'United Arab Emirates': 0.16, 'Venezuela': 0.16, 'Norway': 0.16, 'Qatar': 0.16,
+  'Nigeria': 0.12, 'Libya': 0.14, 'Algeria': 0.12, 'Kazakhstan': 0.12, 'Angola': 0.12,
+  'Canada': 0.08, 'United States of America': 0.06, 'Mexico': 0.06, 'Brazil': 0.05, 'China': 0.04,
+};
+
+// Starting GDP is split 30% food, 30% commodities, 20% oil, 20% services, then
+// skewed to what that country really makes, and normalized to 100%.
 export function mixOf(n) {
   if (n._mix && n._mixK === n.name) return n._mix;
-  // Poor countries farm more, mid-income dig more, rich ones sell services.
+  let food = 0.30 + (FOOD_H[n.name] || 0);
+  let com = 0.30 + (COM_H[n.name] || 0);
+  let oil = 0.20 + (OIL_H[n.name] || (OIL.has(n.name) ? 0.12 : 0));
+  let svc = 0.20 + (SVC_H[n.name] || 0);
   const g = Math.log10(Math.max(400, n.gpc || 5000));
-  let food = clamp(0.42 - (g - 3.5) * 0.18, 0.10, 0.55);
-  let com = clamp(0.28 + (g < 4.2 ? 0.06 : -0.04), 0.12, 0.45);
-  food += FOOD_H[n.name] || 0;
-  com += COM_H[n.name] || 0;
-  let svc = clamp(1 - food - com, 0.12, 0.75) + (SVC_H[n.name] || 0);
-  const t = food + com + svc;
-  n._mix = { food: food / t, com: com / t, svc: svc / t };
+  food += clamp(0.06 - (g - 3.6) * 0.06, -0.08, 0.10);
+  svc += clamp((g - 3.8) * 0.07, -0.08, 0.12);
+  const t = food + com + oil + svc || 1;
+  n._mix = { food: food / t, com: com / t, oil: oil / t, svc: svc / t };
   n._mixK = n.name;
   return n._mix;
 }
@@ -74,21 +84,18 @@ function devOut(n) {
 export function produce(n, k) {
   const mix = mixOf(n), h = health(n), d = 1 + dealsOf(n.id) * 0.06;
   const daily = gdpOf(n) / 365 * h * d;
+  const share = mix[k]; if (share == null) return 0;
   const dev = (k === 'oil' || k === 'food' || k === 'com') ? devOut(n) : 1;
-  if (k === 'oil') return daily * (OIL.has(n.name) ? 0.22 + (mix.com * 0.15) : mix.com * 0.03) * dev;
-  if (k === 'food') return daily * mix.food * dev;
-  if (k === 'com') return daily * mix.com * dev;
-  if (k === 'svc') return daily * mix.svc;
-  return 0;
+  return daily * share * dev;
 }
-// What the country uses each day.
+// Daily use, in the same $M units as production, so specialists export their surplus.
 export function need(n, k) {
-  const pop = (n.pop || n.pop0 || 1e6) / 1e6;
-  const rich = Math.max(0.4, (n.gpc || 5000) / 20000);
-  if (k === 'food') return pop * 0.55 * (0.7 + rich * 0.3);
-  if (k === 'com') return pop * 0.25 * (0.5 + rich * 0.8) + gdpOf(n) / 365 * 0.04;
-  if (k === 'svc') return pop * 0.2 * rich + gdpOf(n) / 365 * 0.06;
-  if (k === 'oil') return pop * 0.12 * rich + gdpOf(n) / 365 * 0.02;
+  const daily = gdpOf(n) / 365;
+  const pop = (n.pop || n.pop0 || 1e6) / 1e9;
+  if (k === 'food') return daily * 0.22 + pop * 90;
+  if (k === 'com') return daily * 0.22 + pop * 30;
+  if (k === 'oil') return daily * 0.15 + pop * 25;
+  if (k === 'svc') return daily * 0.16 + pop * 20;
   return 0;
 }
 export function surplus(n, k) { return produce(n, k) - need(n, k); }
@@ -98,18 +105,28 @@ export function worldOut(k) {
 }
 
 // Prices are the live world totals (no made-up starting constants).
+export function worldNeed(k) {
+  return S.NA.reduce((s, n) => s + (n.alive ? need(n, k) : 0), 0);
+}
 export function livePrices() {
-  const wars = (S.G && S.G.wars) ? S.G.wars.length : 0;
   let deals = 0, sanc = 0, N = S.N;
   if (S.TRD) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (S.TRD[i * N + j]) deals++;
   if (S.SAN) for (let i = 0; i < N * N; i++) if (S.SAN[i]) sanc++;
-  const shock = (1 + deals * 0.004) * (1 - wars * 0.012) * (1 - Math.min(0.2, sanc * 0.002));
-  return {
-    idx: Math.max(1, worldGdp()),
-    oil: Math.max(1, worldOut('oil') * 365 * shock),
-    food: Math.max(1, worldOut('food') * 365 * shock),
-    com: Math.max(1, worldOut('com') * 365 * shock),
+  const tight = (1 + deals * 0.003) * (1 - Math.min(0.15, sanc * 0.002));
+  const pxOf = (k, extra = 1) => {
+    const sup = Math.max(0.001, worldOut(k)), dem = Math.max(0.001, worldNeed(k));
+    return Math.max(1, sup * 365 * (dem / sup) * tight * extra);
   };
+  // Wars that involve a major oil producer tighten real oil supply and spike the price.
+  let oilWars = 0;
+  if (S.G && S.G.wars) {
+    for (const w of S.G.wars) {
+      const A = S.NA[w.a], B = S.NA[w.b];
+      if ((A && OIL.has(A.name) && A.alive) || (B && OIL.has(B.name) && B.alive)) oilWars++;
+    }
+  }
+  const oilK = oilWars ? 1.25 + Math.min(1, oilWars * 0.25) : 1;
+  return { idx: Math.max(1, worldGdp()), oil: pxOf('oil', oilK), food: pxOf('food'), com: pxOf('com') };
 }
 
 // Apply production to the treasury: sell surplus, pay for imports.
@@ -117,12 +134,10 @@ export function tickGoods(n) {
   if (!n.alive) return;
   const mk = S.G && S.G.mk, px = (mk && mk.px) || livePrices();
   // Convert a day's surplus of a good into money using that stock's share of world output.
-  const cash = (k, p) => {
-    const w = worldOut(k) || 1;
-    return surplus(n, k) * (p / w);
-  };
+  // Daily surplus is already in $M. Price is an annual index, so divide by 365.
+  // A war spike in px.oil makes importers pay more, exporters earn more.
+  const cash = (k, p) => surplus(n, k) * (p / Math.max(1, (worldOut(k) || 1) * 365));
   n.sellD = cash('food', px.food) + cash('com', px.com) + cash('oil', px.oil);
-  // Services are produced and traded for income, but are not a stock.
   n.svcD = surplus(n, 'svc');
   n.sellD += n.svcD;
   n.goods = {

@@ -21,13 +21,32 @@ export const hex = (c) => '#' + [c[0], c[1], c[2]].map((v) => clamp(Math.round(v
 export const pack = (r, g, b, a = 255) => ((a << 24) | (clamp(b | 0, 0, 255) << 16) | (clamp(g | 0, 0, 255) << 8) | clamp(r | 0, 0, 255)) >>> 0;
 
 export const fmtM = (m) => {
-  const a = Math.abs(m), s = m < 0 ? '-' : '';
-  if (a >= 1e6) return s + '$' + (a / 1e6).toFixed(2) + 'T';
-  if (a >= 1e3) return s + '$' + (a / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'B';
+  if (!Number.isFinite(m)) return '—';
+  const a = Math.abs(m), s = m < 0 ? '−' : '';
+  // m is millions of USD: M, B, T, Qa (quadrillion), Qi (quintillion), Sx, Sp.
+  const u = [[1e18,'Sp'],[1e15,'Sx'],[1e12,'Qi'],[1e9,'Qa'],[1e6,'T'],[1e3,'B']];
+  for (const [cut, suf] of u) {
+    if (a >= cut) {
+      const v = a / cut;
+      return s + '$' + v.toFixed(v >= 100 ? 1 : 2) + suf;
+    }
+  }
   return s + '$' + a.toFixed(a >= 100 ? 0 : 1) + 'M';
 };
-export const fmtPop = (p) => (p >= 1e9 ? (p / 1e9).toFixed(2) + ' B' : p >= 1e6 ? (p / 1e6).toFixed(1) + ' M' : Math.round(p / 1e3) + ' K');
-export const fmtN = (n) => Math.round(n).toLocaleString('en-US');
+export const fmtPop = (p) => {
+  if (!Number.isFinite(p)) return '—';
+  if (p >= 1e15) return (p / 1e15).toFixed(2) + ' Qa';
+  if (p >= 1e12) return (p / 1e12).toFixed(2) + ' T';
+  if (p >= 1e9) return (p / 1e9).toFixed(2) + ' B';
+  if (p >= 1e6) return (p / 1e6).toFixed(1) + ' M';
+  return Math.round(p / 1e3) + ' K';
+};
+export const fmtN = (n) => Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—';
+export const fmtPct = (g) => {
+  if (!Number.isFinite(g)) return '—';
+  const s = g >= 0 ? '+' : '';
+  return s + (Math.abs(g) >= 100 ? g.toFixed(0) : g.toFixed(1)) + '%';
+};
 
 export function hash(s) {
   let h = 2166136261;

@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { fmtM } from './util.js';
 import { allied } from './relations.js';
 import { armyStr, addTroops } from './military.js';
-import { surplus } from './goods.js';
+import { surplus, gdpOf } from './goods.js';
 
 const PAIR_CD = 90;   // days before the same pair gifts again
 const PLAYER_CD = 55; // days between popups for the player
@@ -143,7 +143,13 @@ export function tryGift(giver, recv, forPlayer) {
     title = `${giver.name} bought stocks`;
     applied = true;
   }
-  if (applied) return { title, html, giver: giver.id, recv: recv.id };
+  if (applied) {
+    // A real gift also lifts growth for a while. Size follows the gift vs the receiver's GDP.
+    const worth = kind === 'cash' ? 1 : 0.6;
+    const g = Math.max(1, gdpOf(recv) || recv.gdp || 1);
+    recv.giftG = (recv.giftG || 0) + Math.min(2.5, 0.15 * worth + (giver.daily || 1) * frac * worth / g * 40);
+    return { title, html, giver: giver.id, recv: recv.id };
+  }
   }
   return null;
 }
