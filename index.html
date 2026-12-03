@@ -1,77 +1,107 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b1118">
+<meta name="theme-color" content="#0a121c">
 <title>Grand Command – Real-Time World Strategy</title>
 <style>
-:root{--bg:#0b1118;--pan:#141c26;--pan2:#1b2531;--ln:#2c3a4b;--ink:#e9eef5;--dim:#8fa0b4;--or:#ff9d2e;--or2:#ffb865;--gr:#5be37d;--rd:#ff5d5d;--ui:46px}
+:root{--bg:#0a121c;--pan:#1c1f24;--pan2:#23282f;--ln:#333a44;--ink:#e9eef5;--dim:#8b95a3;--or:#ff9d2e;--or2:#ffb865;--gr:#3dba6e;--rd:#ff5d5d;--ui:46px;--gn:#3dba6e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input,textarea{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
 svg{width:1em;height:1em;fill:currentColor;vertical-align:-.14em}
 .hide{display:none!important}
-#nav{position:fixed;left:max(6px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;z-index:6}
-#nav button{width:var(--ui);height:var(--ui);border-radius:12px;background:rgba(20,28,38,.92);border:1px solid var(--ln);display:grid;place-items:center;font-size:23px;color:#d7e2ef;position:relative}
-#nav button:active,#nav button.on{background:var(--or);color:#2a1700;border-color:var(--or2)}
-#nav button .dot{position:absolute;right:5px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--rd);box-shadow:0 0 6px var(--rd)}
-#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(180deg,rgba(14,20,28,.93),rgba(8,12,18,.97));border-top:2px solid var(--or);padding:6px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#nav{position:fixed;left:max(6px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:4px;z-index:6}
+#nav button{width:var(--ui);height:var(--ui);border-radius:12px;background:rgba(20,24,30,.92);border:1px solid var(--ln);display:grid;place-items:center;font-size:22px;color:#d7e2ef;position:relative}
+#nav button .nl{display:none;position:absolute;left:calc(100% + 6px);background:rgba(20,24,30,.95);border:1px solid var(--ln);border-radius:8px;padding:4px 8px;font-size:11px;font-weight:800;white-space:nowrap;color:#d7e2ef;pointer-events:none;z-index:2}
+#nav button.on{background:rgba(28,32,38,.96);color:var(--or);border-color:#4a5563}
+#nav button.on::before{content:"";position:absolute;left:-1px;top:8px;bottom:8px;width:3px;background:var(--or);border-radius:2px}
+#nav button:active{transform:scale(.96)}
+#nav button .dot{position:absolute;right:3px;top:3px;min-width:14px;height:14px;border-radius:3px;background:#e23b3b;box-shadow:0 0 0 1px #000;font-size:9px;font-weight:900;color:#fff;display:grid;place-items:center;padding:0 3px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(180deg,rgba(16,20,26,.94),rgba(10,12,16,.98));border-top:2px solid var(--or);padding:5px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #bar .cell{display:flex;align-items:center;gap:7px;min-height:38px;padding:2px 10px;background:var(--pan2);border:1px solid var(--ln);border-radius:10px;white-space:nowrap}
 #bar .cell small{display:block;font-size:11px;color:var(--dim);font-weight:700;line-height:1}
-#bar .cell b{display:block;font-size:16px;line-height:1.1}
+#bar .cell b{display:block;font-size:16px;line-height:1.15}
 #flag{width:34px;height:24px;border:2px solid #fff;border-radius:4px;box-shadow:0 0 0 1px #000}
-.pos{color:var(--gr)}.neg{color:var(--rd)}
+.pos{color:var(--gr)}.neg{color:var(--rd)}.warn{color:var(--or)}
 #spd{display:flex;gap:4px;margin-left:auto}
 #spd button{width:42px;height:40px;border-radius:10px;background:var(--pan2);border:1px solid var(--ln);display:grid;place-items:center;font-size:16px;font-weight:900}
 #spd button.on{background:var(--or);color:#2a1700;border-color:var(--or2)}
 #news{position:fixed;left:calc(max(6px,env(safe-area-inset-left)) + var(--ui) + 10px);top:max(6px,env(safe-area-inset-top));right:8px;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:4;align-items:flex-start}
-#news div{background:rgba(14,20,28,.88);border:1px solid var(--ln);border-left:4px solid var(--or);border-radius:8px;padding:5px 10px;font-size:13px;max-width:min(560px,100%);animation:ni .25s,no .7s 6.3s forwards}
+#news div{background:rgba(14,18,24,.9);border:1px solid var(--ln);border-left:4px solid var(--or);border-radius:8px;padding:5px 10px;font-size:13px;max-width:min(520px,70%);animation:ni .25s,no .7s 6.3s forwards}
 @keyframes ni{from{transform:translateY(-8px);opacity:0}}@keyframes no{to{opacity:0}}
-#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(10,15,22,.96);border:2px solid var(--or);border-radius:14px;padding:12px 18px;font-size:16px;text-align:center;width:min(560px,92vw);z-index:12;pointer-events:none;opacity:0}
+#warbar{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));left:auto;transform:none;z-index:5;background:rgba(16,20,26,.94);border:1px solid var(--ln);border-radius:12px;padding:6px 12px;min-width:min(340px,70vw);display:none;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#warbar.show{display:flex}
+#warbar .wb-n{font-size:12px;color:var(--dim);font-weight:800}
+#warbar .wb-s{font-size:13px;font-weight:800}
+#warbar .bar{flex:1;min-width:80px;margin:0}
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(16,20,26,.96);border:1px solid var(--ln);border-left:5px solid var(--or);border-radius:12px;padding:12px 18px;font-size:16px;text-align:left;width:min(520px,92vw);z-index:12;pointer-events:none;opacity:0}
 #toast.show{animation:ts 6s forwards}@keyframes ts{0%{opacity:0;transform:translate(-50%,16px)}6%{opacity:1;transform:translate(-50%,0)}90%{opacity:1}100%{opacity:0}}
-#sel{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(var(--barh,60px) + 8px);width:min(360px,calc(100vw - 16px - var(--ui) - 14px));max-height:46vh;overflow:auto;background:rgba(18,26,36,.96);border:1px solid var(--ln);border-top:3px solid var(--or);border-radius:14px;padding:10px;z-index:7}
+#sel{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(var(--barh,60px) + 8px);width:min(360px,calc(100vw - 16px - var(--ui) - 14px));max-height:46vh;overflow:auto;background:rgba(28,31,36,.96);border:1px solid var(--ln);border-top:3px solid var(--or);border-radius:14px;padding:10px;z-index:7}
 #sel h3{margin:0 0 2px;font-size:17px}#sel .sub{color:var(--dim);font-size:13px;margin-bottom:8px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 .b{min-height:44px;padding:8px 14px;border-radius:11px;background:var(--pan2);border:1px solid var(--ln);font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
-.b:active{transform:scale(.96)}.b.or{background:var(--or);color:#2a1700;border-color:var(--or2)}.b.rd{background:#5b1d1d;border-color:#b33}.b.off{opacity:.4;pointer-events:none}
+.b:active{transform:scale(.96)}.b.or{background:var(--or);color:#2a1700;border-color:var(--or2)}.b.rd{background:#5b1d1d;border-color:#b33}.b.off{opacity:.4;pointer-events:none}.b.gn{background:#1a4a2e;border-color:#3dba6e}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(3,6,10,.62);display:flex;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
-.modal{width:min(780px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--pan);border:1px solid var(--ln);border-top:4px solid var(--or);border-radius:16px;overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.7)}
-.mh{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--ln)}
+.modal{width:min(820px,100%);max-height:100%;display:flex;flex-direction:column;background:#1c1f24;border:1px solid var(--ln);border-top:3px solid var(--gn);border-radius:16px;overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.7)}
+.mh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--ln)}
 .mh h2{margin:0;font-size:19px;flex:1}
-.x{width:var(--ui);height:var(--ui);border-radius:12px;background:var(--pan2);border:1px solid var(--ln);font-size:22px;font-weight:900;display:grid;place-items:center}
-.tabs{display:flex;gap:4px;padding:6px 8px 0;border-bottom:1px solid var(--ln);overflow-x:auto;flex:none}
-.tabs button{min-height:44px;padding:8px 16px;border-radius:10px 10px 0 0;font-weight:800;font-size:14px;color:var(--dim);border-bottom:4px solid transparent;white-space:nowrap}
-.tabs button.on{color:#fff;border-bottom-color:var(--or);background:rgba(255,157,46,.12)}
+.help{min-height:36px;padding:0 12px;border-radius:9px;background:var(--pan2);border:1px solid var(--ln);font-size:13px;font-weight:800;color:var(--dim)}
+.x{width:var(--ui);height:var(--ui);border-radius:12px;background:var(--pan2);border:1px solid var(--ln);font-size:22px;font-weight:900;display:grid;place-items:center;flex:none}
+.tabs{display:flex;gap:2px;padding:4px 8px 0;border-bottom:1px solid var(--ln);overflow-x:auto;flex:none}
+.tabs button{min-height:44px;padding:8px 14px;border-radius:0;font-weight:800;font-size:13px;letter-spacing:.4px;color:var(--dim);border-bottom:3px solid transparent;white-space:nowrap;background:transparent;text-transform:uppercase}
+.tabs button.on{color:#fff;border-bottom-color:var(--or);background:transparent}
 .mb{padding:12px 14px;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;flex:1}
 .kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:14px}.kv>span:nth-child(odd){color:var(--dim)}.kv>span:nth-child(even){text-align:right;font-weight:800}
 .card{background:var(--pan2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:10px}
-.card h4{margin:0 0 6px;font-size:13px;color:var(--or2);text-transform:uppercase;letter-spacing:.6px}
+.card h4{margin:0 0 6px;font-size:12px;color:var(--or2);text-transform:uppercase;letter-spacing:.7px}
 .row{display:flex;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid rgba(255,255,255,.06)}.row:last-child{border:0}
 .fl{display:inline-block;width:26px;height:18px;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #000;flex:none}
-.sl{margin:10px 0}.sl .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:2px}.sl .t span:last-child{color:var(--or2);font-weight:800}
+.fl.big{width:54px;height:36px;border-radius:5px}
+.sl{margin:10px 0}.sl .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:2px;gap:8px}.sl .t span:last-child{color:var(--or2);font-weight:800;flex:none}.sl .fx{font-size:12px;color:var(--dim);margin-top:2px}
 input[type=range]{width:100%;height:36px;accent-color:var(--or);touch-action:pan-y}
-.bar{height:12px;border-radius:6px;background:#5b1d1d;overflow:hidden;display:flex}.bar i{display:block;height:100%;background:var(--gr)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+.bar{height:12px;border-radius:6px;background:#5b1d1d;overflow:hidden;display:flex}.bar i{display:block;height:100%;background:var(--gr)}.bar i.w{background:#eee}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--pan2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:64px}
+.stat small{display:block;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;font-weight:800}
+.stat b{display:block;font-size:18px;margin-top:4px}
 .tree{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.tn{min-height:60px;border-radius:10px;border:1px solid var(--ln);background:var(--pan2);padding:6px 4px;text-align:center;font-size:12px;font-weight:800;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.tn.done{background:#1f4a2c;border-color:#3b8}.tn.cur{background:#5a3a10;border-color:var(--or)}.tn.sel{outline:3px solid var(--or)}.tn.lock{opacity:.4}
+.tn{min-height:64px;border-radius:10px;border:1px solid var(--ln);background:var(--pan2);padding:6px 4px;text-align:center;font-size:12px;font-weight:800;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.tn.done{background:#1f4a2c;border-color:#3b8;color:#c8f0d4}.tn.cur{background:#5a3a10;border-color:var(--or)}.tn.sel{outline:3px solid var(--or)}.tn.lock{opacity:.4}
 .dim{color:var(--dim)}
 .list{max-height:50vh;overflow:auto}
-#pick{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:8;width:min(560px,calc(100vw - 16px));background:rgba(18,26,36,.97);border:1px solid var(--ln);border-top:3px solid var(--or);border-radius:14px;padding:10px 12px}
+.cihead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.cihead h3{margin:0;font-size:22px}
+.spark{width:100%;height:28px;display:block}
+.cats{display:flex;flex-direction:column;gap:6px}
+.cat{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;border-radius:10px;background:var(--pan2);border:1px solid var(--ln);text-align:left;width:100%}
+.cat.on{border-color:var(--or);background:rgba(255,157,46,.1)}
+.cat .cb{width:4px;height:28px;border-radius:2px;flex:none}
+.reslay{display:grid;grid-template-columns:180px 1fr;gap:12px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.slot{min-height:52px;border:1px dashed #4a5563;border-radius:10px;padding:8px 10px;background:#191c21;display:flex;flex-direction:column;justify-content:center}
+.slot.busy{border-style:solid;border-color:var(--or)}
+.foot{background:#191c21;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
+.foot b{color:var(--or2)}
+#pick{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:8;width:min(560px,calc(100vw - 16px));background:rgba(28,31,36,.97);border:1px solid var(--ln);border-top:3px solid var(--or);border-radius:14px;padding:10px 12px}
 #pick .n{font-size:20px;font-weight:900}
 #title{position:fixed;left:0;right:0;top:max(8px,env(safe-area-inset-top));text-align:center;z-index:8;pointer-events:none}
 #title h1{margin:0;font-size:clamp(24px,5vw,40px);letter-spacing:3px;color:var(--or);text-shadow:0 2px 0 #000,0 0 20px rgba(255,157,46,.5)}
 #title div{font-size:14px;color:#cfdaea;text-shadow:0 1px 3px #000}
 #load{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:18px}
 #load b{font-size:30px;color:var(--or);letter-spacing:3px}
-@media (max-width:900px){#bar .cell{padding:2px 7px;gap:5px}#bar .cell b{font-size:14px}#bar .cell small{font-size:10px}#b-sub{display:none}#flag{width:28px;height:20px}#spd button{width:38px}#bar{gap:5px}#bar .cell{padding:2px 8px}#bar{gap:6px}#spd{margin-left:0}.tree{grid-template-columns:repeat(5,minmax(58px,1fr))}}
-@media (max-height:460px){:root{--ui:44px}.mh{padding:3px 4px 3px 12px}.mh h2{font-size:17px}.x{width:40px;height:40px}.tabs{padding:4px 6px 0}.tabs button{min-height:40px;padding:6px 12px}.card{padding:8px 10px;margin-bottom:8px}#toast{top:30%;font-size:15px;padding:8px 12px}#title h1{font-size:20px;letter-spacing:2px;text-align:left;padding-left:12px}#title div{display:none}#title{text-align:left}#pick{left:auto;right:8px;transform:none;width:min(330px,60vw);bottom:8px}#pick .n{font-size:17px}#pick .btns .b{min-height:40px;padding:6px 10px;font-size:13px}#nav{gap:3px}#sel{max-height:calc(100vh - var(--barh,60px) - 16px);width:min(330px,46vw)}#sel .b{min-height:44px;padding:6px 10px}.mb{padding:8px 10px}}
+@media (max-width:900px){#bar .cell{padding:2px 7px;gap:5px}#bar .cell b{font-size:14px}#bar .cell small{font-size:10px}#b-sub{display:none}#flag{width:28px;height:20px}#spd button{width:38px}#bar{gap:5px}#spd{margin-left:0}.tree{grid-template-columns:repeat(5,minmax(58px,1fr))}.grid4{grid-template-columns:1fr 1fr}#warbar{max-width:min(360px,48vw)}}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.reslay{grid-template-columns:1fr}}
+@media (max-height:460px){:root{--ui:42px}.mh{padding:3px 4px 3px 12px}.mh h2{font-size:17px}.x{width:40px;height:40px}.help{min-height:32px;padding:0 8px}.tabs{padding:2px 6px 0}.tabs button{min-height:40px;padding:6px 10px;font-size:12px}.card{padding:8px 10px;margin-bottom:8px}#toast{top:30%;font-size:15px;padding:8px 12px}#title h1{font-size:20px;letter-spacing:2px;text-align:left;padding-left:12px}#title div{display:none}#title{text-align:left}#pick{left:auto;right:8px;transform:none;width:min(330px,60vw);bottom:8px}#pick .n{font-size:17px}#pick .btns .b{min-height:40px;padding:6px 10px;font-size:13px}#nav{gap:3px}#sel{max-height:calc(100vh - var(--barh,60px) - 16px);width:min(330px,46vw)}#sel .b{min-height:44px;padding:6px 10px}.mb{padding:8px 10px}#warbar{top:max(6px,env(safe-area-inset-top));padding:5px 8px;min-width:0;max-width:min(300px,46vw)}.stat b{font-size:16px}.cihead h3{font-size:18px}.reslay{grid-template-columns:148px 1fr;gap:8px}.cat{min-height:36px;padding:4px 6px}.slots{margin:4px 0}}
 </style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23122%27/%3E%3Cpath d=%27M8 2l1.8 4 4.2.4-3.2 2.8 1 4.2L8 11.2 4.2 13.4l1-4.2L2 6.4 6.2 6z%27 fill=%27%23f90%27/%3E%3C/svg%3E"></head><body>
 <canvas id="cv"></canvas>
 <div id="load"><b>GRAND COMMAND</b><div id="lt">Drawing the world…</div></div>
 <div id="title" class="hide"><h1>GRAND COMMAND</h1><div>Tap any country to lead it. Real borders, real economies.</div></div>
 <div id="nav" class="hide"></div>
 <div id="news"></div>
+<div id="warbar"></div>
 <div id="sel" class="hide"></div>
 <div id="bar" class="hide"></div>
 <div id="toast"></div>
@@ -130,6 +160,12 @@ const IDEO_OVR={'China':'One-party state','North Korea':'Dictatorship','Saudi Ar
 const FREE={'Norway':98,'Sweden':99,'Finland':100,'Denmark':97,'Canada':98,'New Zealand':99,'Australia':97,'Germany':94,'Netherlands':97,'Ireland':97,'Japan':96,'United Kingdom':93,'France':89,'Italy':89,'Spain':90,'Portugal':96,'United States of America':83,'South Korea':83,'Poland':82,'Czechia':91,'Greece':87,'Argentina':85,'Chile':94,'Brazil':72,'Mexico':60,'India':66,'South Africa':79,'Indonesia':59,'Ukraine':49,'Turkey':32,'Hungary':65,'Egypt':18,'Saudi Arabia':8,'Iran':12,'China':9,'Russia':19,'North Korea':3,'Cuba':12,'Venezuela':15,'Belarus':12,'Syria':1,'Myanmar':9,'Vietnam':19,'Pakistan':37,'Nigeria':43,'Ethiopia':23,'Kenya':51,'Israel':73,'Morocco':37,'Algeria':32,'Colombia':65,'Peru':70,'Thailand':30,'Philippines':58,'Bangladesh':40,'Iraq':29,'Afghanistan':8,'Sudan':8,'Turkmenistan':2,'Uzbekistan':12,'Kazakhstan':23,'United Arab Emirates':17,'Cuba ':12};
 const ALLI=[{name:'NATO',m:['United States of America','Canada','United Kingdom','France','Germany','Italy','Spain','Portugal','Netherlands','Belgium','Denmark','Norway','Iceland','Poland','Czechia','Slovakia','Hungary','Romania','Bulgaria','Greece','Turkey','Albania','Croatia','Slovenia','Estonia','Latvia','Lithuania','Montenegro','North Macedonia','Finland','Sweden']},
  {name:'CSTO',m:['Russia','Belarus','Kazakhstan','Kyrgyzstan','Tajikistan','Armenia']},{name:'ASEAN Pact',m:['Indonesia','Malaysia','Thailand','Vietnam','Philippines','Laos','Cambodia','Myanmar']}];
+const ISO={"Fiji": "FJI", "Tanzania": "TZA", "W. Sahara": "ESH", "Canada": "CAN", "United States of America": "USA", "Kazakhstan": "KAZ", "Uzbekistan": "UZB", "Papua New Guinea": "PNG", "Indonesia": "IDN", "Argentina": "ARG", "Chile": "CHL", "Dem. Rep. Congo": "COD", "Somalia": "SOM", "Kenya": "KEN", "Sudan": "SDN", "Chad": "TCD", "Haiti": "HTI", "Dominican Rep.": "DOM", "Russia": "RUS", "Bahamas": "BHS", "Falkland Is.": "FLK", "Norway": "NOR", "Greenland": "GRL", "Timor-Leste": "TLS", "South Africa": "ZAF", "Lesotho": "LSO", "Mexico": "MEX", "Uruguay": "URY", "Brazil": "BRA", "Bolivia": "BOL", "Peru": "PER", "Colombia": "COL", "Panama": "PAN", "Costa Rica": "CRI", "Nicaragua": "NIC", "Honduras": "HND", "El Salvador": "SLV", "Guatemala": "GTM", "Belize": "BLZ", "Venezuela": "VEN", "Guyana": "GUY", "Suriname": "SUR", "France": "FRA", "Ecuador": "ECU", "Puerto Rico": "PRI", "Jamaica": "JAM", "Cuba": "CUB", "Zimbabwe": "ZWE", "Botswana": "BWA", "Namibia": "NAM", "Senegal": "SEN", "Mali": "MLI", "Mauritania": "MRT", "Benin": "BEN", "Niger": "NER", "Nigeria": "NGA", "Cameroon": "CMR", "Togo": "TGO", "Ghana": "GHA", "Côte d'Ivoire": "CIV", "Guinea": "GIN", "Guinea-Bissau": "GNB", "Liberia": "LBR", "Sierra Leone": "SLE", "Burkina Faso": "BFA", "Central African Rep.": "CAF", "Congo": "COG", "Gabon": "GAB", "Eq. Guinea": "GNQ", "Zambia": "ZMB", "Malawi": "MWI", "Mozambique": "MOZ", "eSwatini": "SWZ", "Angola": "AGO", "Burundi": "BDI", "Israel": "ISR", "Lebanon": "LBN", "Madagascar": "MDG", "Palestine": "PSE", "Gambia": "GMB", "Tunisia": "TUN", "Algeria": "DZA", "Jordan": "JOR", "United Arab Emirates": "ARE", "Qatar": "QAT", "Kuwait": "KWT", "Iraq": "IRQ", "Oman": "OMN", "Vanuatu": "VUT", "Cambodia": "KHM", "Thailand": "THA", "Laos": "LAO", "Myanmar": "MMR", "Vietnam": "VNM", "North Korea": "PRK", "South Korea": "KOR", "Mongolia": "MNG", "India": "IND", "Bangladesh": "BGD", "Bhutan": "BTN", "Nepal": "NPL", "Pakistan": "PAK", "Afghanistan": "AFG", "Tajikistan": "TJK", "Kyrgyzstan": "KGZ", "Turkmenistan": "TKM", "Iran": "IRN", "Syria": "SYR", "Armenia": "ARM", "Sweden": "SWE", "Belarus": "BLR", "Ukraine": "UKR", "Poland": "POL", "Austria": "AUT", "Hungary": "HUN", "Moldova": "MDA", "Romania": "ROU", "Lithuania": "LTU", "Latvia": "LVA", "Estonia": "EST", "Germany": "DEU", "Bulgaria": "BGR", "Greece": "GRC", "Turkey": "TUR", "Albania": "ALB", "Croatia": "HRV", "Switzerland": "CHE", "Luxembourg": "LUX", "Belgium": "BEL", "Netherlands": "NLD", "Portugal": "PRT", "Spain": "ESP", "Ireland": "IRL", "New Caledonia": "NCL", "Solomon Is.": "SLB", "New Zealand": "NZL", "Australia": "AUS", "Sri Lanka": "LKA", "China": "CHN", "Taiwan": "TWN", "Italy": "ITA", "Denmark": "DNK", "United Kingdom": "GBR", "Iceland": "ISL", "Azerbaijan": "AZE", "Georgia": "GEO", "Philippines": "PHL", "Malaysia": "MYS", "Brunei": "BRN", "Slovenia": "SVN", "Finland": "FIN", "Slovakia": "SVK", "Czechia": "CZE", "Eritrea": "ERI", "Japan": "JPN", "Paraguay": "PRY", "Yemen": "YEM", "Saudi Arabia": "SAU", "Cyprus": "CYP", "Morocco": "MAR", "Egypt": "EGY", "Libya": "LBY", "Ethiopia": "ETH", "Djibouti": "DJI", "Uganda": "UGA", "Rwanda": "RWA", "Bosnia and Herz.": "BIH", "North Macedonia": "MKD", "Serbia": "SRB", "Montenegro": "MNE", "Kosovo": "XKX", "Trinidad and Tobago": "TTO", "S. Sudan": "SSD"};
+const LEAD={"Italy": ["Giorgia Meloni", "Prime Minister"], "France": ["Emmanuel Macron", "President"], "Germany": ["Friedrich Merz", "Chancellor"], "United Kingdom": ["Keir Starmer", "Prime Minister"], "United States of America": ["the President", "President"], "Spain": ["Pedro Sánchez", "Prime Minister"], "Canada": ["Mark Carney", "Prime Minister"], "Japan": ["Shigeru Ishiba", "Prime Minister"], "India": ["Narendra Modi", "Prime Minister"], "China": ["Xi Jinping", "President"], "Russia": ["Vladimir Putin", "President"], "Brazil": ["Luiz Inácio Lula da Silva", "President"], "Mexico": ["Claudia Sheinbaum", "President"], "Turkey": ["Recep Tayyip Erdoğan", "President"], "South Korea": ["the President", "President"], "Australia": ["Anthony Albanese", "Prime Minister"], "Poland": ["Donald Tusk", "Prime Minister"], "Ukraine": ["Volodymyr Zelenskyy", "President"], "Saudi Arabia": ["Mohammed bin Salman", "Crown Prince"], "Iran": ["the Supreme Leader", "Supreme Leader"], "North Korea": ["Kim Jong Un", "Supreme Leader"], "Egypt": ["Abdel Fattah el-Sisi", "President"], "Israel": ["Benjamin Netanyahu", "Prime Minister"], "Argentina": ["Javier Milei", "President"], "South Africa": ["Cyril Ramaphosa", "President"], "Indonesia": ["Prabowo Subianto", "President"], "Pakistan": ["the Prime Minister", "Prime Minister"], "Nigeria": ["the President", "President"], "Vietnam": ["the General Secretary", "General Secretary"], "Netherlands": ["the Prime Minister", "Prime Minister"], "Belgium": ["the Prime Minister", "Prime Minister"], "Sweden": ["the Prime Minister", "Prime Minister"], "Norway": ["the Prime Minister", "Prime Minister"], "Denmark": ["the Prime Minister", "Prime Minister"], "Finland": ["the Prime Minister", "Prime Minister"], "Portugal": ["the Prime Minister", "Prime Minister"], "Greece": ["the Prime Minister", "Prime Minister"], "Ireland": ["the Taoiseach", "Taoiseach"], "Switzerland": ["the Federal Council", "Federal President"], "Austria": ["the Chancellor", "Chancellor"], "Hungary": ["Viktor Orbán", "Prime Minister"], "Czechia": ["the Prime Minister", "Prime Minister"], "Romania": ["the President", "President"], "Algeria": ["the President", "President"], "Morocco": ["Mohammed VI", "King"], "Jordan": ["Abdullah II", "King"], "United Arab Emirates": ["Mohamed bin Zayed", "President"], "Qatar": ["Tamim bin Hamad", "Emir"], "Kuwait": ["the Emir", "Emir"], "Oman": ["Haitham bin Tariq", "Sultan"], "Thailand": ["the Prime Minister", "Prime Minister"], "Philippines": ["the President", "President"], "Malaysia": ["the Prime Minister", "Prime Minister"], "Taiwan": ["Lai Ching-te", "President"], "New Zealand": ["the Prime Minister", "Prime Minister"], "Chile": ["the President", "President"], "Colombia": ["the President", "President"], "Peru": ["the President", "President"], "Venezuela": ["Nicolás Maduro", "President"], "Cuba": ["Miguel Díaz-Canel", "President"], "Belarus": ["Alexander Lukashenko", "President"], "Kazakhstan": ["Kassym-Jomart Tokayev", "President"], "Ethiopia": ["the Prime Minister", "Prime Minister"], "Kenya": ["William Ruto", "President"], "Bangladesh": ["the Chief Adviser", "Chief Adviser"]};
+const FN=['James','Maria','Omar','Wei','Elena','Ahmed','Sofia','Kenji','Ana','Viktor','Amina','Luis','Ingrid','Hiroshi','Fatima','Dmitri','Priya','Carlos','Nora','Yusuf'];
+const LN=['Okoro','Silva','Ivanov','Chen','Rossi','Khan','Berg','Nakamura','Costa','Nguyen','Hassan','Petrov','Mwangi','Kowalski','Santos','Ali','Johansson','Kim','García','Okafor'];
+const SUBI={'Liberal democracy':['Social liberalism','Social democracy','Classical liberalism'],'Democracy':['Conservative democracy','Christian democracy','Liberal conservatism'],'Constitutional monarchy':['Parliamentary monarchy','Crowned republic','Ceremonial monarchy'],'Hybrid regime':['Dominant-party','Illiberal democracy','Guided democracy'],'Authoritarian':['Personalist rule','Military-backed','Managed democracy'],'Dictatorship':['Military junta','Personalist dictatorship','Totalitarian'],'One-party state':['Leninist','Socialist one-party','Revolutionary party'],'Theocracy':['Clerical rule','Islamic republic'],'Absolute monarchy':['Hereditary absolutism','Family rule']};
+function fillLeader(n){const L=LEAD[n.name];if(L){n.leader=L[0];n.title=L[1]}else{const h=hash(n.name+'ld');n.leader=FN[(h*FN.length)|0]+' '+LN[(hash(n.name+'ln')*LN.length)|0];n.title=n.ideo.includes('monarchy')||n.ideo.includes('Monarchy')?'Monarch':n.ideo==='Theocracy'?'Supreme Leader':n.free>=70?(hash(n.name+'t')>.5?'Prime Minister':'President'):'President'}const subs=SUBI[n.ideo]||['Pragmatism'];n.subIdeo=subs[(hash(n.name+'sub')*subs.length)|0]}
 let LOADMSG=m=>{const e=$('#lt');if(e)e.textContent=m};
 async function buildWorld(){
  LOADMSG('Drawing borders…');await tick();
@@ -205,25 +241,46 @@ function finishWorld(){
    rp:80,slots:[null,null],techs:{},al:-1,aggr:.3+hash(co.name+'a')*1.2,cont:co.cont,incD:0,costD:0,netD:0,upD:0,recCost:0,rpD:1,casualties:0,tmark:0,
    free:FREE[co.name]!=null?FREE[co.name]:Math.round(25+hash(co.name+'f')*50),ideo:''};
   n.ideo=IDEO_OVR[co.name]||(n.free>=80?'Liberal democracy':n.free>=60?'Democracy':n.free>=40?'Hybrid regime':n.free>=20?'Authoritarian':'Dictatorship');
+  n.iso=ISO[co.name]||co.name.slice(0,3).toUpperCase();fillLeader(n);n.former=n.ideo==='Liberal democracy'?(hash(co.name+'fg')>.5?'Constitutional monarchy':'Parliamentary republic'):n.ideo==='Constitutional monarchy'?'Absolute monarchy':n.ideo==='Democracy'?'Liberal democracy':n.ideo==='Authoritarian'?'Democracy':'Provisional government';n.pop0=co.pop;n.popG=clamp(1.4-n.gpc/40000+(n.free-50)*.008+(hash(co.name+'pg')-.4),-1.2,3.2);n.hist={str:[],man:[]};n.sanctions=0;
   n.upDiv=n.daily*0.0125/n.A0;n.recCost=n.upDiv*60;return n});
  // province values & capital
  for(const n of NA){const provs=P.filter(p=>p.c===n.id);const tot=provs.reduce((a,p)=>a+p.n,0)||1;for(const p of provs)p.val=n.daily*p.n/tot;
   if(provs.length){const co=CO[n.id];const cx=Math.floor((co.ax-X0)/CELL),cy=Math.floor((co.ay-Y0)/CELL);let pid=-1;if(cx>=0&&cy>=0&&cx<GW&&cy<GH){pid=pgrid[cy*GW+cx];if(pid>=0&&P[pid].c!==n.id)pid=-1}
    if(pid<0)pid=provs.slice().sort((a,b)=>b.n-a.n)[0].id;P[pid].cap=true;n.cap=pid;P[pid].reg='Capital Region';P[pid].name=provs.length>1?co.name+' Capital Region':co.name}}
+ assignTerrain();
  // alliances
  ALS=ALLI.map(a=>({name:a.name,members:new Set()}));ALLI.forEach((a,ai)=>a.m.forEach(m=>{const i=BYN[m];if(i!=null&&!NA[i].absent){ALS[ai].members.add(i);NA[i].al=ai}}));
  // relations
  OP=new Float32Array(N*N);const rr=rng(777);
  for(let a=0;a<N;a++)for(let b=0;b<N;b++){if(a===b)continue;let v=(rr()-.5)*40;if(NA[a].cont===NA[b].cont)v+=6;if(NA[a].al>=0&&NA[a].al===NA[b].al)v+=45;OP[a*N+b]=v}
  const bi=P.length;
- ATW=new Uint8Array(N*N);NAP=new Uint8Array(N*N);TRD=new Uint8Array(N*N);
+ ATW=new Uint8Array(N*N);NAP=new Uint8Array(N*N);TRD=new Uint8Array(N*N);SAN=new Uint8Array(N*N);
  return true}
-let OP,ATW,NAP,TRD;
+let OP,ATW,NAP,TRD,SAN;
+const MTN=new Set(['Switzerland','Nepal','Bhutan','Afghanistan','Kyrgyzstan','Tajikistan','Bolivia','Peru','Lesotho','Andorra','Armenia','Georgia','Mongolia']);
+const DES=new Set(['Saudi Arabia','Oman','United Arab Emirates','Qatar','Kuwait','Yemen','Iraq','Libya','Egypt','Algeria','Mauritania','Mali','Niger','Chad','Sudan','W. Sahara','Botswana','Namibia','Australia','Iran']);
+const JNG=new Set(['Brazil','Dem. Rep. Congo','Congo','Indonesia','Malaysia','Papua New Guinea','Gabon','Cameroon','Central African Rep.']);
+function assignTerrain(){
+ for(const p of P){const co=CO[p.c],nm=co.name,lat=-(p.cy/796); // rough
+  let t='Plains';
+  if(lat>1.05||nm==='Greenland'||nm==='Iceland'||nm==='Norway'&&p.cy<CO[p.c].ay)t='Tundra';
+  else if(MTN.has(nm)||(p.reg&&/Northwest|Northeast/.test(p.reg)&&hash(nm+p.id+'t')>.72))t='Mountains';
+  else if(DES.has(nm)&&!p.cap)t='Desert';
+  else if(JNG.has(nm)&&!p.cap&&hash(nm+p.id+'j')>.4)t='Jungle';
+  else if(hash(nm+p.id+'x')>.88)t='Hills';
+  p.terr=t;p.port=false;}
+ const coastal=P.filter(p=>p.coast);const byC={};
+ for(const p of coastal)(byC[p.c]||(byC[p.c]=[])).push(p);
+ for(const ci in byC){const list=byC[ci].slice().sort((a,b)=>(b.cap?1:0)-(a.cap?1:0)||b.n-a.n);const k=Math.max(1,Math.min(3,Math.ceil(list.length/4)));for(let i=0;i<k;i++){list[i].port=true;if(!list[i].name.includes('Port')&&!list[i].cap)list[i].portName='Port of '+list[i].name;else list[i].portName=list[i].name+(list[i].cap?' Port':'')}}}
+const TERR_MOD={Plains:0,Hills:.08,Desert:.12,Jungle:.16,Mountains:.22,Tundra:.14};
+
 
 // ---------- game state ----------
 let G=null;
-const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const dateStr=d=>{const t=new Date(Date.UTC(2026,11,3)+d*864e5);return t.getUTCDate()+' '+MONTHS[t.getUTCMonth()]+' '+t.getUTCFullYear()};
+const timeStr=()=>{const h=Math.floor(((G&&G.tod)||0)*24)%24;return String(h).padStart(2,'0')+':00'};
+const unrestLabel=u=>u>=80?'Uprising':u>=55?'High unrest':u>=30?'Unrest':'Stable';
 const TECHS=[];
 (function(){const D={eco:['Economy & Science',[['Industrial Base','+6% tax income',{inc:.06}],['Computing','+15% research speed',{res:.15}],['Free Markets','+6% tax income',{inc:.06}],['Automation','+8% tax income',{inc:.08}],['Quantum Labs','+25% research speed',{res:.25}]]],
  gov:['Government',[['Civil Service','+0.5 political power/day',{pp:.5}],['State Media','-4 unrest',{unrest:-4}],['Efficient Cabinet','+0.7 political power/day',{pp:.7}],['Welfare State','-6 unrest',{unrest:-6}],['Digital Government','+1 political power/day',{pp:1}]]],
@@ -234,11 +291,17 @@ const TBY={};TECHS.forEach(t=>TBY[t.id]=t);
 function recalcMods(n){const m={inc:0,pp:0,res:0,atk:0,def:0,spd:0,sea:0,unrest:0,eco:0};for(const id in n.techs){const t=TBY[id];for(const k in t.mod)m[k]+=t.mod[k]}n.mod=m}
 const allied=(a,b)=>a===b||(NA[a].al>=0&&NA[a].al===NA[b].al);
 const atWar=(a,b)=>a!==b&&ATW[a*N+b]===1;
+const readyMan=n=>{const army=n.army||n.A0;return Math.max(0,n.pop*0.012*(1-n.unrest/200)-army*10000)};
+const activePer=n=>Math.round((n.army||n.A0)*10000);
+const reservesOf=n=>Math.round(n.pop*0.018);
+const powerOf=n=>{const ar=n.army||n.A0;return Math.round(ar*8+Math.sqrt(Math.max(1,n.gdp))*0.09+Object.keys(n.techs||{}).length*8+(n.mod&&n.mod.atk?n.mod.atk*40:0))};
+function powerRank(id){const alive=NA.filter(n=>n.alive);const scores=alive.map(n=>[n.id,powerOf(n)]).sort((a,b)=>b[1]-a[1]);const i=scores.findIndex(s=>s[0]===id);return {s:scores[i]?scores[i][1]:0,r:i+1,of:alive.length}}
 function newGame(me,opts={}){
  R=rng(opts.seed!=null?opts.seed:Date.now());
- G={me,day:0,speed:1,paused:false,armies:[],wars:[],aid:1,sel:null,selArmy:null,events:[],news:[],stats:{captured:0,lost:0},acc:0,over:false,dirty:true,fdirty:true,labelsDirty:true,pending:[],flash:[]};
+ G={me,day:0,tod:0,speed:1,paused:false,armies:[],wars:[],aid:1,sel:null,selArmy:null,events:[],news:[],stats:{captured:0,lost:0},acc:0,over:false,dirty:true,fdirty:true,labelsDirty:true,pending:[],flash:[]};
  P.forEach(p=>{p.owner=p.c;p.ctrl=p.c;p.occ=0;p.prog=0;p.progBy=-1});ATW.fill(0);NAP.fill(0);TRD.fill(0);
- for(const n of NA){n.alive=!n.absent;n.treasury=n.daily*0.3*25;n.pp=150;n.tax=30;n.intr=5;n.def=40;n.infra=30;n.emp=40;n.unrest=15;n.growth=2;n.jobless=10;n.infl=3;n.gi=1;n.techs={};n.slots=[null,null];n.rp=80;n.casualties=0;recalcMods(n);n.ai=n.id!==me;n.al=-1}
+ for(const n of NA){n.alive=!n.absent;n.treasury=n.daily*0.3*25;n.pp=150;n.tax=30;n.intr=5;n.def=40;n.infra=30;n.emp=40;n.unrest=15;n.growth=2;n.jobless=10;n.infl=3;n.gi=1;n.techs={};n.slots=[null,null];n.rp=80;n.casualties=0;n.pop=n.pop0;recalcMods(n);n.ai=n.id!==me;n.al=-1;n.hist={str:[n.A0],man:[readyMan(n)]}}
+ SAN.fill(0);P.forEach(p=>p.fall=0);
  ALS.forEach((a,ai)=>a.members.forEach(i=>NA[i].al=ai));
  // initial armies
  for(const n of NA){if(!n.alive)continue;const provs=P.filter(p=>p.c===n.id).sort((a,b)=>b.n-a.n);let rem=n.A0;
@@ -255,7 +318,7 @@ function econ(n){
  let inc=0,own=0,occupiedLoss=0,total=0;
  for(const p of P){if(p.owner===n.id){own++;total+=p.val;if(p.ctrl===n.id)inc+=p.val;else occupiedLoss+=p.val}else if(p.ctrl===n.id&&p.owner!==n.id)inc+=p.val*.3}
  const gi=n.gi;const unF=1-n.unrest*.004;
- n.incD=inc*gi*(n.tax/100)*unF*(1+n.mod.inc);
+ let san=0;for(let i=0;i<N;i++)if(SAN[i*N+n.id])san+=Math.min(.12,Math.sqrt(Math.max(1,NA[i].gdp))/800);n.incD=inc*gi*(n.tax/100)*unF*(1+n.mod.inc)*(1-Math.min(.35,san));
  let army=0;for(const a of G.armies)if(a.o===n.id)army+=a.str;n.army=army;
  n.upD=army*n.upDiv;n.defD=n.daily*0.04*(n.def/100)*(own?inc/Math.max(1,total):0);n.infD=n.daily*0.03*(n.infra/100);n.empD=n.daily*0.05*(n.emp/100);
  const debt=n.treasury<0?-n.treasury*0.0004:0;n.debtD=debt;
@@ -276,6 +339,8 @@ function dayTick(){
  for(const n of NA){if(!n.alive)continue;econ(n);
   n.treasury+=n.netD;n.pp+=2+n.mod.pp+(n.unrest<20?.3:0);n.rp+=n.rpD*0.5;
   const k=.01;n.growth+=(n.eq.growth-n.growth)*k;n.jobless+=(n.eq.jobless-n.jobless)*k;n.infl+=(n.eq.infl-n.infl)*k;n.unrest+=(n.eq.unrest-n.unrest)*k;n.gi*=1+n.growth/100/365;
+  n.pop*=1+n.popG/100/365;
+  if(G.day%7===0){n.hist.str.push(n.army||0);n.hist.man.push(readyMan(n));if(n.hist.str.length>16){n.hist.str.shift();n.hist.man.shift()}}
   if(n.treasury<0&&n.army>0)for(const a of G.armies)if(a.o===n.id)a.str*=.995;
   // auto recruit from defence spending
   if(n.defD>0&&n.army<n.A0*1.6&&n.cap>=0&&P[n.cap].ctrl===n.id){const add=n.defD*0.9/n.recCost;n.autoRec=(n.autoRec||0)+add;if(n.autoRec>=1){const k2=Math.floor(n.autoRec);n.autoRec-=k2;addTroops(n.id,n.cap,k2)}}
@@ -293,12 +358,13 @@ function dayTick(){
  // opinion drift
  if(G.day%10===0){const rr=rng(G.day);for(let i=0;i<N;i++){if(!NA[i].alive)continue;for(let j=0;j<N;j++){if(i===j)continue;let v=OP[i*N+j];v*=.97;if(allied(i,j))v+=1.5;if(atWar(i,j))v-=3;OP[i*N+j]=v}}}
  if(G.day%3===0)G.labelsDirty=true;
+ for(const p of P){if(p.fall>0){p.fall--;if(!p.fall)G.labelsDirty=true}}
  checkEnd();
 }
 function addTroops(o,at,str){const ex=G.armies.find(a=>a.o===o&&a.at===at&&!a.path.length);if(ex)ex.str+=str;else spawn(o,at,str)}
 function recruit(o,at,str){const n=NA[o],p=P[at];if(p.ctrl!==o||p.owner!==o)return false;const cost=str*n.recCost;if(n.treasury<cost){return false}n.treasury-=cost;addTroops(o,at,str);return true}
 // ---------- movement ----------
-function edgeCost(a,b){const A=P[a],B=P[b],d=hyp(A.cx-B.cx,A.cy-B.cy);return A.sea.includes(b)?d*1.4:d}
+function edgeCost(a,b){const A=P[a],B=P[b],d=hyp(A.cx-B.cx,A.cy-B.cy);if(A.sea.includes(b))return d*1.4*(B.port?0.85:1.05);return d*(1+(TERR_MOD[B.terr]||0))}
 function canEnter(o,q){const c=P[q].ctrl,ow=P[q].owner;return allied(o,c)||atWar(o,c)||allied(o,ow)||atWar(o,ow)}
 function dijk(o,from,maxD,target){const NP=P.length,dist=new Float64Array(NP).fill(1e18),prev=new Int32Array(NP).fill(-1);dist[from]=0;
  const hk=[],hv=[];const push=(k,v)=>{let i=hk.length;hk.push(k);hv.push(v);while(i>0){const p=(i-1)>>1;if(hk[p]<=hk[i])break;[hk[p],hk[i]]=[hk[i],hk[p]];[hv[p],hv[i]]=[hv[i],hv[p]];i=p}};
@@ -346,7 +412,7 @@ function occupy(){
   const os=[...new Set(list.map(a=>a.o))];
   const friendlyCtrl=os.find(o=>allied(o,p.ctrl));const hostile=os.filter(o=>atWar(o,p.ctrl)&&!os.some(x=>allied(x,p.ctrl)));
   if(hostile.length&&!friendlyCtrl){const who=hostile.sort((a,b)=>list.filter(x=>x.o===b).reduce((s,x)=>s+x.str,0)-list.filter(x=>x.o===a).reduce((s,x)=>s+x.str,0))[0];
-   if(!list.some(a=>a.o!==who&&atWar(a.o,who))){p.prog=(p.prog||0)+1;p.progBy=who;if(p.prog>=3){setCtrl(p,who);p.prog=0}}}
+   if(!list.some(a=>a.o!==who&&atWar(a.o,who))){p.prog=(p.prog||0)+1;p.progBy=who;if(p.prog>=3){setCtrl(p,allied(who,p.owner)?p.owner:who);p.prog=0}}}
   else if(friendlyCtrl!=null&&p.ctrl!==p.owner&&allied(friendlyCtrl,p.owner)&&!list.some(a=>atWar(a.o,friendlyCtrl))){p.prog=(p.prog||0)+1;if(p.prog>=2){setCtrl(p,p.owner);p.prog=0}}
   else p.prog=Math.max(0,(p.prog||0)-1)}
 }
@@ -354,6 +420,7 @@ function setCtrl(p,who){const prev=p.ctrl;p.ctrl=who;p.occ=p.owner!==who?1:0;G.d
  const me=G.me;if(who===me&&p.owner!==me){G.stats.captured++;}if(prev===me&&p.owner===me)G.stats.lost++;
  if(p.cap||who===me||p.owner===me||prev===me){news(`<b style="color:${NA[who].hex}">${NA[who].name}</b> ${p.owner===who?'liberated':'captured'} <b>${p.name}</b>${p.cap?' (capital)':''}`);}
  if(who===me||p.owner===me){SFX.cap();}
+ if(p.cap&&G.day>80&&R()<.04){p.fall=20+((R()*20)|0);news(`Fallout in <b>${p.name}</b> after the fighting.`);G.labelsDirty=true}
  fxList.push({pid:p.id,t:0,big:1})}
 // ---------- wars & diplomacy ----------
 function warOf(a,b){return G.wars.find(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a))}
@@ -361,7 +428,7 @@ function declareWar(a,b,silent,fromAlly){
  if(a===b||atWar(a,b)||!NA[a].alive||!NA[b].alive)return false;
  if(allied(a,b)){return false}
  ATW[a*N+b]=1;ATW[b*N+a]=1;NAP[a*N+b]=NAP[b*N+a]=0;TRD[a*N+b]=TRD[b*N+a]=0;OP[a*N+b]-=60;OP[b*N+a]-=60;
- const w={a,b,start:G.day,s:0,bat:0,cas:{a:0,b:0},cool:0,landing:null};G.wars.push(w);G.fdirty=true;
+ const w={a,b,start:G.day,s:0,bat:0,cas:{a:0,b:0},cool:0,landing:null,atk:a,def:b,called:(typeof fromAlly==='number'?fromAlly:fromAlly||null)};G.wars.push(w);G.fdirty=true;
  // pull allies
  for(const x of NA){if(!x.alive||x.id===a||x.id===b)continue;
   if(x.al>=0&&x.al===NA[b].al&&!atWar(x.id,a)&&!allied(x.id,a)){if(x.id===G.me){if(G.day>3)G.events.push({type:'call',ally:b,foe:a})}else if(R()<.7)declareWar(x.id,a,true,true)}
@@ -432,8 +499,8 @@ function aiThink(n){
 const armyStrAt=pid=>{let s=0;for(const a of G.armies)if(a.at===pid)s+=a.str;return s};
 const alliesStr=b=>{let s=0;if(NA[b].al<0)return 0;for(const m of ALS[NA[b].al].members)if(m!==b)s+=armyStr(m)*.5;return s};
 function nextTech(n){const open=TECHS.filter(t=>!n.techs[t.id]&&(t.tier===1||n.techs[t.cat+(t.tier-1)])&&!n.slots.some(s=>s&&s.id===t.id));if(!open.length)return null;return open[(R()*open.length)|0]}
-const techCost=(n,t)=>Math.round(40+t.tier*t.tier*26)*(1+n.A0/150);
-function startTech(n,t,s){const c=techCost(n,t);if(n.rp<c||n.techs[t.id]||n.slots[s])return false;n.rp-=c;n.slots[s]={id:t.id,left:t.tier*28+12};return true}
+const techCost=(n,t)=>Math.round((30*t.tier)*(1+n.A0/200));
+function startTech(n,t,s){const c=techCost(n,t);if(n.rp<c||n.techs[t.id]||n.slots[s])return false;n.rp-=c;n.slots[s]={id:t.id,left:10+40*t.tier};return true}
 function aiArmies(n,wars){
  const mine=G.armies.filter(a=>a.o===n.id);
  // merge idle stacks
@@ -453,6 +520,17 @@ function aiArmies(n,wars){
   else{ // rally to front
    let bf=-1,bd=1e18;for(const q of P){if(dist[q.id]>=1e17||q.ctrl!==n.id)continue;let front=false;for(const x of q.nb.concat(q.sea))if(foes.has(P[x].ctrl)||foes.has(P[x].owner))front=true;if(front&&dist[q.id]<bd){bd=dist[q.id];bf=q.id}}
    if(bf>=0&&bf!==a.at){const path=pathTo(prev,a.at,bf);if(path.length){a.path=path;a.p=0;acts++}}}}}
+
+function frontInfo(me,foe){const counts={};let land=0,sea=0,ports=[];
+ for(const p of P){if(p.ctrl!==me&&p.ctrl!==foe&&p.owner!==me&&p.owner!==foe)continue;
+  const mine=p.ctrl===me||(p.owner===me&&p.ctrl===me);
+  if(!mine)continue;
+  for(const q of p.nb){if(P[q].ctrl===foe||(P[q].owner===foe&&atWar(me,foe))){counts[P[q].terr]=(counts[P[q].terr]||0)+1;land++}}
+  for(const q of p.sea){if(P[q].ctrl===foe||P[q].owner===foe){sea++;if(P[q].port)ports.push(P[q])}}}
+ const terr=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0]||'Plains';
+ const slow=Math.round((TERR_MOD[terr]||0)*100);
+ const strHere=()=>{let a=0,b=0;for(const ar of G.armies){const p=P[ar.at];const front=p.nb.some(q=>P[q].ctrl===foe||P[q].ctrl===me)||p.ctrl===foe||p.ctrl===me;if(!front)continue;if(ar.o===me||allied(ar.o,me))a+=ar.str;if(ar.o===foe||allied(ar.o,foe))b+=ar.str}return[a,b]};
+ return {terr,slow,land,sea,ports,strHere:strHere()}}
 function formAlliance(a,b){const A=NA[a],B=NA[b];if(A.al>=0&&B.al>=0)return false;let ai=A.al>=0?A.al:B.al;if(ai<0){ai=ALS.length;ALS.push({name:(A.name.split(' ')[0])+' Pact',members:new Set()})}
  for(const x of[a,b]){NA[x].al=ai;ALS[ai].members.add(x)}OP[a*N+b]+=20;OP[b*N+a]+=20;news(`<b style="color:${A.hex}">${A.name}</b> and <b style="color:${B.hex}">${B.name}</b> joined the <b>${ALS[ai].name}</b>`);return true}
 function news(h){G.news.push(h);const box=$('#news');if(!box)return;const e=document.createElement('div');e.innerHTML=h;box.appendChild(e);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>e.remove(),7000)}
@@ -475,12 +553,12 @@ function paintRect(x0,y0,x1,y1){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(
   u32[i]=col}}}
 function paintAll(){for(let i=0;i<P.length;i++)setProvColor(i);paintRect(0,0,GW-1,GH-1);rctx.putImageData(img,0,0)}
 function paintProvs(set){for(const id of set){setProvColor(id);const p=P[id];paintRect(p.minx-1,p.miny-1,p.maxx+1,p.maxy+1)}rctx.putImageData(img,0,0)}
-const FY=pack(255,214,40),FR=pack(255,70,50);
+const FY=pack(255,214,40),FR=pack(255,70,50),FO=pack(255,140,20,200);
 function paintFront(){f32.fill(0);if(!G||!G.wars.length){fctx.putImageData(fimg,0,0);return}
  const warred=new Set();for(const w of G.wars){warred.add(w.a);warred.add(w.b)}
  for(let y=0;y<GH-1;y++){let i=y*GW;for(let x=0;x<GW-1;x++,i++){const id=pgrid[i];if(id<0)continue;const ca=pctrl[id];if(!warred.has(ca))continue;
-  let r=pgrid[i+1];if(r>=0&&r!==id&&ATW[ca*N+pctrl[r]]){f32[i]=FY;f32[i+1]=FR;if(x>0&&pgrid[i-1]===id)f32[i-1]=FY;if(x<GW-2&&pgrid[i+2]===r)f32[i+2]=FR}
-  r=pgrid[i+GW];if(r>=0&&r!==id&&ATW[ca*N+pctrl[r]]){f32[i]=FY;f32[i+GW]=FR;if(y>0&&pgrid[i-GW]===id)f32[i-GW]=FY;if(y<GH-2&&pgrid[i+2*GW]===r)f32[i+2*GW]=FR}}}
+  let r=pgrid[i+1];if(r>=0&&r!==id&&ATW[ca*N+pctrl[r]]){f32[i]=FY;f32[i+1]=FR;if(x>0)f32[i-1]=f32[i-1]||FO;if(x<GW-2)f32[i+2]=f32[i+2]||FO;if(y>0){f32[i-GW]=f32[i-GW]||FO;f32[i-GW+1]=f32[i-GW+1]||FO}if(y<GH-2){f32[i+GW]=f32[i+GW]||FO;f32[i+GW+1]=f32[i+GW+1]||FO}}
+  r=pgrid[i+GW];if(r>=0&&r!==id&&ATW[ca*N+pctrl[r]]){f32[i]=FY;f32[i+GW]=FR;if(y>0)f32[i-GW]=f32[i-GW]||FO;if(y<GH-2)f32[i+2*GW]=f32[i+2*GW]||FO;if(x>0){f32[i-1]=f32[i-1]||FO;f32[i+GW-1]=f32[i+GW-1]||FO}if(x<GW-2){f32[i+1]=f32[i+1]||FO;f32[i+GW+1]=f32[i+GW+1]||FO}}}}
  fctx.putImageData(fimg,0,0)}
 let hl=null;
 function makeHighlight(pid){hl=null;if(pid==null||pid<0)return;const p=P[pid],w=p.maxx-p.minx+3,h=p.maxy-p.miny+3;const c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d'),im=cx.createImageData(w,h),u=new Uint32Array(im.data.buffer);
@@ -504,19 +582,29 @@ function updateLabels(){occLabels=[];if(!G)return;const info={};
  const tot={};for(const p of P)tot[p.owner]=(tot[p.owner]||0)+p.val;
  for(const k in info){const e=info[k];if(e.v<=0)continue;occLabels.push({x:e.x/e.v,y:e.y/e.v,t:`${NA[e.c].name}: ${Math.round(e.v/tot[e.o]*100)}% of ${NA[e.o].name}`,col:NA[e.c].hex})}}
 // ---------- render ----------
+
+const STRAITS=[{n:'Suez Canal',lon:32.35,lat:30.45},{n:'Strait of Hormuz',lon:56.4,lat:26.6},{n:'Bab-el-Mandeb',lon:43.4,lat:12.6},{n:'Strait of Gibraltar',lon:-5.6,lat:35.95},{n:'Bosporus',lon:29.05,lat:41.12},{n:'Malacca Strait',lon:100.4,lat:3.0},{n:'Taiwan Strait',lon:120.0,lat:24.5},{n:'English Channel',lon:1.15,lat:50.95},{n:'Bering Strait',lon:-168.1,lat:65.8}];
+function drawStraits(c){if(cam.s<.28)return;const pd=uiPad();c.textAlign='center';c.textBaseline='middle';c.font='700 11px system-ui,sans-serif';
+ for(const s of STRAITS){const[wx,wy]=proj(s.lon,s.lat);const[px,py]=w2s(wx,wy);if(px<pd.l||py<pd.t||px>VW-8||py>VH-pd.b-8)continue;
+  c.fillStyle='#d7e6f5';c.beginPath();c.arc(px,py,4,0,6.3);c.fill();c.lineWidth=1.5;c.strokeStyle='#0a1520';c.stroke();
+  if(cam.s>.45){const w=c.measureText(s.n).width+8;c.fillStyle='rgba(8,14,22,.72)';c.beginPath();c.roundRect(px-w/2,py+7,w,16,4);c.fill();c.fillStyle='#d7e6f5';c.fillText(s.n,px,py+15)}}}
+function drawFallout(c){if(!G||cam.s<.4)return;c.font='700 11px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+ for(const p of P){if(!p.fall)continue;const[px,py]=w2s(p.cx,p.cy);if(px<-80||py<-20||px>VW+80||py>VH+20)continue;
+  const t=p.name+' · fallout '+p.fall+' d';const w=c.measureText(t).width+28;c.fillStyle='rgba(20,40,16,.82)';c.beginPath();c.roundRect(px-w/2,py+14,w,20,6);c.fill();c.strokeStyle='#8f8';c.lineWidth=1;c.stroke();
+  c.fillStyle='#b6ff8a';c.fillText('☢  '+t,px,py+24)}}
 const hits=[];
-function star(c,x,y,r,col){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.fillStyle=col;c.fill();c.lineWidth=1.5;c.strokeStyle='#000';c.stroke()}
+function star(c,x,y,r,col){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.42:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.lineWidth=2.2;c.strokeStyle='#000';c.stroke();c.lineWidth=1.8;c.strokeStyle=col;c.stroke()}
 function armyPos(a){const A=P[a.at];if(a.path.length&&a.p>0){const B=P[a.path[0]];return[lerp(A.cx,B.cx,a.p),lerp(A.cy,B.cy,a.p)]}return[A.cx,A.cy]}
 function render(now){
  const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);
- c.fillStyle='#0d2640';c.fillRect(0,0,VW,VH);
+ c.fillStyle='#071422';c.fillRect(0,0,VW,VH);
  // graticule
  c.strokeStyle='rgba(120,170,230,.09)';c.lineWidth=1;c.beginPath();
  for(let lo=-180;lo<=180;lo+=15){const x=w2s(lo*Math.PI/180*796,0)[0];c.moveTo(x,0);c.lineTo(x,VH)}for(let la=-60;la<=80;la+=15){const y=w2s(0,proj(0,la)[1])[1];c.moveTo(0,y);c.lineTo(VW,y)}c.stroke();
  const sc=cam.s*CELL;c.imageSmoothingEnabled=sc<1.8;
  const ox=(X0-cam.x)*cam.s+VW/2,oy=(Y0-cam.y)*cam.s+VH/2;
  c.drawImage(rc,ox,oy,GW*sc,GH*sc);
- if(G&&G.wars.length){c.save();c.imageSmoothingEnabled=sc<1.8;c.shadowColor='rgba(255,170,0,.95)';c.shadowBlur=(8+Math.sin(now/260)*4)*(DPR>1?1.3:1);c.globalAlpha=.95;c.drawImage(fcv,ox,oy,GW*sc,GH*sc);c.restore()}
+ if(G&&G.wars.length){c.save();c.imageSmoothingEnabled=sc<1.8;c.shadowColor='rgba(255,140,20,.98)';c.shadowBlur=(14+Math.sin(now/260)*6)*(DPR>1?1.4:1.15);c.globalAlpha=.95;c.drawImage(fcv,ox,oy,GW*sc,GH*sc);c.restore()}
  if(hl&&G){c.imageSmoothingEnabled=false;c.globalAlpha=.65+.35*Math.sin(now/200);c.drawImage(hl.c,ox+hl.x*sc,oy+hl.y*sc,hl.c.width*sc,hl.c.height*sc);c.globalAlpha=1}
  if(!G)return;
  hits.length=0;
@@ -526,6 +614,7 @@ function render(now){
   const fs=clamp(bw/(n.name.length*.62),11,21);c.font=`800 ${fs|0}px system-ui,sans-serif`;c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.75)';c.fillStyle=n.id===G.me?'#fff2c0':'rgba(255,255,255,.85)';c.strokeText(n.name,px,py-(cam.s>.6?16:0));c.fillText(n.name,px,py-(cam.s>.6?16:0))}
  // occupation labels
  if(cam.s>.42){c.font='800 12px system-ui,sans-serif';for(const L of occLabels){const[px,py]=w2s(L.x,L.y);if(px<-120||py<-20||px>VW+120||py>VH+20)continue;const w=c.measureText(L.t).width+14;c.fillStyle='rgba(0,0,0,.72)';c.beginPath();c.roundRect(px-w/2,py-11,w,22,6);c.fill();c.lineWidth=2;c.strokeStyle=L.col;c.stroke();c.fillStyle='#fff';c.fillText(L.t,px,py+1)}}
+ drawStraits(c);drawFallout(c);
  // capitals
  for(const n of NA){if(!n.alive||n.cap<0)continue;const important=n.id===G.me||G.wars.some(w=>w.a===n.id||w.b===n.id);if(cam.s<.5&&!important)continue;const p=P[n.cap];const[px,py]=w2s(p.cx,p.cy);if(px<-20||py<-20||px>VW+20||py>VH+20)continue;star(c,px,py,cam.s>1?10:7,'#ffd23f')}
  // armies
@@ -553,19 +642,27 @@ const IC={eco:'<svg viewBox="0 0 24 24"><path d="M3 20h18v2H3zM5 11h3.500v8H5zm5
  res:'<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a2 2 0 01-1.800 3H6.800A2 2 0 015 18l5-9V4H9zm1.200 12l-2.200 4h8l-2.200-4z"/></svg>',inf:'<svg viewBox="0 0 24 24"><path d="M5 2h2v20H5zm3 1h12l-3 5 3 5H8z"/></svg>',more:'<svg viewBox="0 0 24 24"><path d="M4 6h16v2.500H4zm0 5h16v2.500H4zm0 5h16v2.500H4z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>'};
 const NAV=[['eco','Economy'],['pol','Politics'],['mil','Military'],['dip','Diplomacy'],['res','Research'],['inf','Country info'],['more','More']];
 const flag=n=>`<span class="fl" style="background:${typeof n==='number'?NA[n].hex:n}"></span>`;
-function buildNav(){$('#nav').innerHTML=NAV.map(([k,t])=>`<button data-m="${k}" aria-label="${t}">${IC[k]}</button>`).join('')}
+function buildNav(){$('#nav').innerHTML=NAV.map(([k,t])=>`<button data-m="${k}" aria-label="${t}">${IC[k]}<span class="nl">${t}</span></button>`).join('')}
+function navBadges(){if(!G||G.phase!=='play')return;const n=NA[G.me];const dips=G.wars.filter(w=>w.a===G.me||w.b===G.me).length;const marks={dip:dips,pol:n.unrest>=55?1:0,res:(n.slots.some(s=>!s)&&n.rp>=30)?1:0};
+ $$('#nav button').forEach(b=>{const k=b.dataset.m;b.classList.toggle('on',!!(M&&M.id===k));let d=b.querySelector('.dot');if(marks[k]){if(!d){d=document.createElement('span');d.className='dot';b.appendChild(d)}d.textContent=marks[k]>1?String(marks[k]):'';d.style.display='grid'}else if(d)d.remove()})}
 function buildBar(){$('#bar').innerHTML=`<div class="cell" id="b-nat"><span id="flag"></span><div><b id="b-name"></b><small id="b-sub"></small></div></div>
 <div class="cell"><div><small>Treasury</small><b id="b-tr"></b></div></div>
 <div class="cell"><div><small>Political power</small><b id="b-pp"></b></div></div>
 <div class="cell"><div><small>Unrest</small><b id="b-un"></b></div></div>
-<div class="cell"><div><small>Date</small><b id="b-date"></b></div></div>
+<div class="cell" id="b-datec"><div><b id="b-date"></b><small id="b-time"></small></div></div>
 <div id="spd">${[0,1,2,4,8].map((v,i)=>`<button data-sp="${i}">${v===0?IC.pause:v+'×'}</button>`).join('')}</div>`}
+function warBarUpdate(){const el=$('#warbar');if(!el)return;if(!G||G.phase!=='play'){el.classList.remove('show');return}
+ const ws=G.wars.filter(w=>w.a===G.me||w.b===G.me);if(!ws.length){el.classList.remove('show');return}
+ const w=ws[0],foe=w.a===G.me?w.b:w.a,a=Math.max(0,armyStr(G.me)),b=Math.max(0,armyStr(foe));
+ el.classList.add('show');el.innerHTML=`${flag(G.me)}${flag(foe)}<div style="flex:1;min-width:0"><div class="wb-s">Strength ${Math.round(a)} vs ${Math.round(b)}</div><div class="bar"><i style="width:${a/(a+b||1)*100}%"></i></div></div>`}
 function hudUpdate(){if(!G||G.phase!=='play')return;const n=NA[G.me];econ(n);
  $('#flag').style.background=n.hex;$('#b-name').textContent=n.name;$('#b-sub').textContent=n.own+' provinces · '+Math.round(n.army)+' div';
- $('#b-tr').innerHTML=fmtM(n.treasury)+` <span class="${n.netD>=0?'pos':'neg'}" style="font-size:12px">${n.netD>=0?'+':''}${fmtM(n.netD)}/d</span>`;
- $('#b-pp').innerHTML=Math.floor(n.pp)+` <span class="pos" style="font-size:12px">+${(2+n.mod.pp).toFixed(1)}/day</span>`;
- $('#b-un').innerHTML=`<span class="${n.unrest>55?'neg':n.unrest>30?'':'pos'}">${Math.round(n.unrest)}%</span>`;$('#b-date').textContent=dateStr(G.day);
- const cur=(G.paused||G.mpause)?0:G.spi;$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===(G.paused?0:G.spi)))}
+ $('#b-tr').innerHTML=fmtM(n.treasury)+` <span class="${n.netD>=0?'pos':'neg'}" style="font-size:12px">${n.netD>=0?'+':''}${fmtM(n.netD)}</span>`;
+ $('#b-pp').innerHTML=Math.floor(n.pp)+` <span class="pos" style="font-size:12px">+${(2+n.mod.pp).toFixed(1)}</span>`;
+ const u=n.unrest,lab=unrestLabel(u);$('#b-un').innerHTML=`<span class="${u>=55?'neg':u>=30?'warn':'pos'}">${lab} ${Math.round(u)}%</span>`;
+ $('#b-date').textContent=dateStr(G.day);$('#b-time').textContent=timeStr()+' · speed '+((G.paused||G.mpause)?0:G.spi);
+ const cur=(G.paused||G.mpause)?0:G.spi;$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===(G.paused?0:G.spi)));
+ navBadges();warBarUpdate()}
 // ---------- selection panel ----------
 let selSig='';
 function selUpdate(force){barH();const el=$('#sel');if(!G||G.phase!=='play'){el.classList.add('hide');return}
@@ -574,7 +671,7 @@ function selUpdate(force){barH();const el=$('#sel');if(!G||G.phase!=='play'){el.
   html=`<h3>${flag(me)} ${as.length>1?as.length+' armies':'Army'} · ${tot.toFixed(1)} divisions</h3><div class="sub">${P[a0.at].name}${a0.path.length?' → '+P[a0.path[a0.path.length-1]].name:' · idle'}</div>${G.msg?`<div class="card" style="border-color:var(--or)">${G.msg}</div>`:''}<div class="dim" style="margin-bottom:8px">Tap a province to send ${as.length>1?'them':'it'} there.</div>
   <div class="btns"><button class="b" data-a="allhere">Select all here</button><button class="b" data-a="merge">Merge</button><button class="b" data-a="split">Split ½</button><button class="b" data-a="stop">Stop</button><button class="b" data-a="desel">✕</button></div>`}}
  if(!html&&G.sel>=0&&G.sel!=null){const p=P[G.sel],o=NA[p.owner],c=NA[p.ctrl];const mine=p.ctrl===me&&p.owner===me;const here=G.armies.filter(a=>a.at===p.id);
-  html=`<h3>${flag(p.owner)} ${p.name}</h3><div class="sub">${p.owner===me?'Your province':o.name}${p.ctrl!==p.owner?' · occupied by <b style="color:'+c.hex+'">'+c.name+'</b>':''} · $${p.val>=1000?(p.val/1000).toFixed(1)+'B':p.val.toFixed(0)+'M'}/day</div>`;
+  html=`<h3>${flag(p.owner)} ${p.name}</h3><div class="sub">${p.owner===me?'Your province':o.name}${p.ctrl!==p.owner?' · occupied by <b style="color:'+c.hex+'">'+c.name+'</b>':''} · ${fmtM(p.val)}/day${p.port?' · Port':''}${p.terr?' · '+p.terr:''}${p.fall?' · <b class="pos">fallout '+p.fall+' d</b>':''}</div>`;
   const mineHere=here.filter(a=>a.o===me);
   if(mine){const n=NA[me];html+=`<div class="btns"><button class="b or ${n.treasury<n.recCost?'off':''}" data-a="rec" data-v="1">Recruit +1 · ${fmtM(n.recCost)}</button><button class="b ${n.treasury<n.recCost*5?'off':''}" data-a="rec" data-v="5">+5 · ${fmtM(n.recCost*5)}</button></div>`}
   else if(p.owner!==me){html+=`<div class="sub">Army: ${Math.round(armyStr(p.owner))} div · Opinion of you: ${Math.round(OP[p.owner*N+me])}${atWar(me,p.owner)?' · <b class="neg">AT WAR</b>':allied(me,p.owner)?' · <b class="pos">Allied</b>':''}</div><div class="btns"><button class="b" data-a="dip" data-v="${p.owner}">Diplomacy</button><button class="b" data-a="info" data-v="${p.owner}">Country info</button>${atWar(me,p.owner)||allied(me,p.owner)?'':`<button class="b rd" data-a="war" data-v="${p.owner}">Declare war</button>`}</div>`}
@@ -587,46 +684,79 @@ function selectArmies(list){G.selA=list;G.sel=null;G.msg='';makeHighlight(null);
 function clearSel(){G.sel=null;G.selA=null;G.msg='';makeHighlight(null);selUpdate(true)}
 // ---------- modals ----------
 let M=null;const ovs=$('#ovs');
-function openModal(id,tab,extra){if(M&&M.id!==id)closeModal(true);M=Object.assign({id,tab:tab||(MODALS[id]&&MODALS[id].tabs?MODALS[id].tabs[0][0]:null)},extra||{});if(G)G.mpause=true;renderModal();SFX.click()}
-function closeModal(keep){M=null;ovs.innerHTML='';if(G&&!keep){G.mpause=false;checkEvents()}}
-function renderModal(){if(!M)return;const D=MODALS[M.id];const old=ovs.querySelector('.mb');const st=old?old.scrollTop:0;const tabs=D.tabs?`<div class="tabs">${D.tabs.map(([k,t])=>`<button data-a="tab" data-v="${k}" class="${k===M.tab?'on':''}">${t}</button>`).join('')}</div>`:'';
- ovs.innerHTML=`<div class="ov" data-bg="1"><div class="modal"><div class="mh"><h2>${typeof D.title==='function'?D.title():D.title}</h2><button class="x" data-a="close">✕</button></div>${tabs}<div class="mb">${D.body()}</div></div></div>`;
- const mb=ovs.querySelector('.mb');mb.scrollTop=st;if(D.mount)D.mount()}
-const kv=(rows)=>`<div class="kv">${rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('')}</div>`;
-const rankOf=(fn,id)=>{const l=NA.filter(n=>n.alive).sort((a,b)=>fn(b)-fn(a));return l.findIndex(n=>n.id===id)+1};
-function slider(k,label,min,max,unit){const n=NA[G.me];return `<div class="sl"><div class="t"><span>${label}</span><span id="sv-${k}">${n[k]}${unit}</span></div><input type="range" min="${min}" max="${max}" value="${n[k]}" data-s="${k}" data-u="${unit}"></div>`}
-function budgetTop(){const n=NA[G.me];return `<div class="grid2"><div class="card"><h4>Treasury</h4>${kv([['Treasury',fmtM(n.treasury)],['Income / day',`<span class="pos">${fmtM(n.incD)}</span>`],['Costs / day',`<span class="neg">${fmtM(n.costD)}</span>`],['Net / day',`<span class="${n.netD>=0?'pos':'neg'}">${n.netD>=0?'+':''}${fmtM(n.netD)}</span>`]])}</div>
- <div class="card"><h4>Costs / day</h4>${kv([['Army upkeep',fmtM(n.upD)],['Defence',fmtM(n.defD)],['Infrastructure',fmtM(n.infD)],['Employment',fmtM(n.empD)],['Debt interest',fmtM(n.debtD)]])}</div></div>`}
-function budgetSum(){const n=NA[G.me],e=n.eq;return `<div class="card"><h4>When everything has built up</h4>${kv([['Growth',`${n.growth.toFixed(1)}% → <b>${e.growth.toFixed(1)}%</b>`],['Jobless',`${n.jobless.toFixed(1)}% → <b>${e.jobless.toFixed(1)}%</b>`],['Inflation',`${n.infl.toFixed(1)}% → <b>${e.infl.toFixed(1)}%</b>`],['Unrest',`${Math.round(n.unrest)}% → <b>${Math.round(e.unrest)}%</b>`],['Research speed',`<b>${e.res.toFixed(2)}×</b> (${n.rpD.toFixed(1)} RP/day)`]])}</div>`}
-const DECREES=[['prop','Propaganda campaign','Unrest −10',30,n=>{n.unrest=Math.max(0,n.unrest-10)}],['mlaw','Martial law','Unrest −20, freedom −5',50,n=>{n.unrest=Math.max(0,n.unrest-20);n.free=Math.max(0,n.free-5)}],['bonds','War bonds','+10 days of income',40,n=>{n.treasury+=n.incD*10}],['mob','Mobilize reserves','+15% army at the capital',60,n=>{addTroops(n.id,n.cap,Math.max(1,Math.round(n.army*.15)))}],['elect','Hold elections','Unrest −8, freedom +5',50,n=>{n.unrest=Math.max(0,n.unrest-8);n.free=Math.min(100,n.free+5)}],['ind','Industrial drive','Economy +2% for good',40,n=>{n.gi*=1.02}]];
-const ranks={gdp:['GDP',n=>n.gdp*n.gi,n=>fmtM(n.gdp*n.gi)],mil:['Military',n=>armyStr(n.id),n=>Math.round(armyStr(n.id))+' div'],prov:['Provinces',n=>P.filter(p=>p.owner===n.id).length,n=>P.filter(p=>p.owner===n.id).length+''],pop:['Population',n=>n.pop,n=>fmtPop(n.pop)]};
-function natCard(id){const n=NA[id];return`<div class="row" data-a="pickn" data-v="${id}" style="cursor:pointer">${flag(id)}<div style="flex:1"><b>${n.name}</b><div class="dim" style="font-size:12px">${n.ideo} · pop ${fmtPop(n.pop)}</div></div><div style="text-align:right"><b>${fmtM(n.gdp)}</b><div class="dim" style="font-size:12px">${Math.round(n.A0)} div</div></div></div>`}
+function openModal(id,tab,extra){if(M&&M.id!==id)closeModal(true);M=Object.assign({id,tab:tab||(MODALS[id]&&MODALS[id].tabs?MODALS[id].tabs[0][0]:null),helpOn:false},extra||{});if(G)G.mpause=true;renderModal();SFX.click()}
+function closeModal(keep){M=null;ovs.innerHTML='';if(G&&!keep){G.mpause=false;checkEvents()}navBadges()}
+function renderModal(){if(!M)return;const D=MODALS[M.id];const old=ovs.querySelector('.mb');const st=old?old.scrollTop:0;const tabs=D.tabs?`<div class="tabs">${D.tabs.map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${M.tab===k?'on':''}">${l}</button>`).join('')}</div>`:'';
+ const help=D.help?`<button class="help" data-a="help">${M.helpOn?'Back':'Help'}</button>`:'';
+ ovs.innerHTML=`<div class="ov" data-bg="1"><div class="modal"><div class="mh"><h2>${typeof D.title==='function'?D.title():D.title}</h2>${help}<button class="x" data-a="close" aria-label="Close">✕</button></div>${tabs}<div class="mb">${M.helpOn?(D.help||''):D.body()}</div></div></div>`;
+ const mb=ovs.querySelector('.mb');if(mb)mb.scrollTop=st;navBadges()}
+function kv(rows){return `<div class="kv">${rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('')}</div>`}
+function slider(k,label,min,max,unit,fx){const n=NA[G.me];return `<div class="sl"><div class="t"><span>${label}</span><span id="sv-${k}">${n[k]}${unit}</span></div>${fx?`<div class="fx" id="fx-${k}">${fx(n)}</div>`:''}<input type="range" min="${min}" max="${max}" value="${n[k]}" data-s="${k}" data-u="${unit}"></div>`}
+function budgetTop(){const n=NA[G.me];return `<div class="grid4"><div class="stat"><small>Treasury</small><b class="${n.treasury>=0?'pos':'neg'}">${fmtM(n.treasury)}</b></div><div class="stat"><small>Income / day</small><b class="pos">+${fmtM(n.incD)}</b></div><div class="stat"><small>Costs / day</small><b class="neg">-${fmtM(n.costD)}</b></div><div class="stat"><small>Net / day</small><b class="${n.netD>=0?'pos':'neg'}">${n.netD>=0?'+':''}${fmtM(n.netD)}</b></div></div>`}
+function taxFx(n){const g=((n.tax-25)*-.07).toFixed(1),u=Math.round((n.tax-25)*.8);return `${n.tax}% of GDP · +${fmtM(n.incD)} a day · growth ${g} pts · unrest ${u>=0?'+':''}${u} pts`}
+function defFx(n){return `${fmtM(n.defD)} a day · ${n.def>=100?'conscription active · ':''}army upkeep ${fmtM(n.upD)}`}
+function budgetSum(){const n=NA[G.me],e=n.eq;const ub=Math.round((n.tax-25)*.8);return `<div class="foot"><div style="font-size:11px;letter-spacing:.6px;color:var(--or2);font-weight:800;margin-bottom:6px">WHEN EVERYTHING HAS BUILT UP</div>Growth <b>${e.growth>=0?'+':''}${e.growth.toFixed(1)}%</b> &nbsp; Jobless <b>${e.jobless.toFixed(1)}%</b> &nbsp; Inflation <b>${e.infl.toFixed(1)}%</b> &nbsp; Unrest from the budget <b>${ub>=0?'+':''}${ub} pts</b> &nbsp; Research speed <b>${e.res>=1?'+':''}${((e.res-1)*100).toFixed(0)}%</b> &nbsp; Budget <b class="${n.netD>=0?'pos':'neg'}">${n.netD>=0?'+':''}${fmtM(n.netD)} a day</b></div>`}
+const DECREES=[['prop','Propaganda campaign','Unrest −10',30,n=>{n.unrest=Math.max(0,n.unrest-10)}],['mlaw','Martial law','Unrest −20, freedom −5',50,n=>{n.unrest=Math.max(0,n.unrest-20);n.free=Math.max(0,n.free-5)}],['stim','Stimulus package','Growth +1.5, costs money',40,n=>{n.growth+=1.5;n.treasury-=n.daily*8}],['draft','General mobilisation','+8 divisions at the capital, unrest +8',35,n=>{if(n.cap>=0&&P[n.cap].ctrl===n.id)addTroops(n.id,n.cap,8);n.unrest=Math.min(100,n.unrest+8)}],['relief','Public works','Unrest −8, infrastructure focus',25,n=>{n.unrest=Math.max(0,n.unrest-8);n.infra=Math.min(100,n.infra+8)}]];
+function natCard(id){const n=NA[id];return`<div class="row" data-a="pickn" data-v="${id}" style="cursor:pointer">${flag(id)}<div style="flex:1"><b>${n.name}</b><div class="dim" style="font-size:12px">${n.iso} · ${fmtPop(n.pop)} · ${fmtM(n.gdp)}</div></div><b>${n.A0} div</b></div>`}
+function spark(arr,col){const a=(!arr||arr.length<2)?[1,1.05,1]:arr;const mn=Math.min(...a),mx=Math.max(...a),sp=mx-mn||1;const pts=a.map((v,i)=>`${(i/(a.length-1))*100},${26-((v-mn)/sp)*22}`).join(' ');return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline fill="none" stroke="${col||'#ff9d2e'}" stroke-width="2.2" points="${pts}"/></svg>`}
+function ideoFit(id){const A=NA[id].al>=0?ALS[NA[id].al]:null;if(!A)return 0;let s=0,c=0;for(const m of A.members){if(m===id)continue;s+=100-Math.abs(NA[id].free-NA[m].free)*.9;c++}return c?Math.round(s/c):100}
+function warMood(sc){return sc>=40?'Winning comfortably':sc>=15?'Winning':sc>-15?'Stalemate':sc>-40?'Losing ground':'Losing badly'}
+function ciHead(n){const status=n.alive?'SOVEREIGN STATE':(P.some(p=>p.owner===n.id)?'GOVERNMENT IN EXILE':'DEFEATED');
+ return `<div class="cihead">${flag(n.id).replace('class="fl"','class="fl big"')}<div style="flex:1"><h3>${n.name}</h3><div class="dim">${n.iso} · ${status} · Led by ${n.leader}</div></div><button class="b" data-a="showc" data-v="${n.id}">Show country</button></div>${n.id===G.me?`<div class="btns" style="margin-bottom:10px"><button class="b or" data-a="cust">Customise your nation</button></div>`:''}${M.cust&&n.id===G.me?`<div class="card"><h4>Customise</h4><div class="dim" style="margin-bottom:6px">Leader name · 10 political power to confirm</div><input id="lead-in" value="${n.leader.replace(/"/g,'&quot;')}" style="width:100%;min-height:44px;background:#191c21;border:1px solid var(--ln);border-radius:10px;padding:8px 10px;margin-bottom:8px"><div class="btns"><button class="b or" data-a="savelead">Save leader</button><button class="b" data-a="custx">Cancel</button></div></div>`:''}`}
+const CATS=[['eco','Economy & Science','#5ec8ff'],['gov','Government','#c48bff'],['arm','Army','#ff8a4a'],['nav','Navy','#4ad6a0']];
+function catProgress(n,cat){const all=TECHS.filter(t=>t.cat===cat);const done=all.filter(t=>n.techs[t.id]).length;const ready=all.filter(t=>!n.techs[t.id]&&(t.tier===1||n.techs[t.cat+(t.tier-1)])).length;return {done,all:all.length,ready}}
+const HELP={
+ eco:'Set taxes and spending with the sliders. The four boxes show money today; the footer shows where the economy settles once everything has built up. Sanctions cost political power and hurt the target\'s income. Research points come from infrastructure, employment and tech.',
+ pol:'Spend political power on decrees. You also spend it from Diplomacy (war, alliances, pacts) and other left-menu actions. High unrest becomes an Uprising and can trigger a coup.',
+ mil:'Recruit divisions in provinces you fully control. Upkeep is paid every day from the treasury. Open a war in Diplomacy to pick a landing site for a naval invasion.',
+ dip:'War shows score, casualties, terrain and landing sites. Neighbours lists nearby countries. Selected country is where you declare war, offer alliances, pacts and trade — all of those cost political power. Allies of a country that is attacked are called to war.',
+ res:'You have two research slots. Pick a category, then a tech. Green nodes are finished. Each tier costs more research points and takes more days. Speed comes from your budget and techs.',
+ inf:'Politics, economy and military of the country you have selected (or your own). Superpower strength ranks every living nation. If you are in an alliance, its members join when you are attacked.',
+ more:'Rankings, settings and a short how-to. Sound can be toggled here. Starting a new game returns you to the nation picker.'
+};
 const MODALS={
- eco:{title:'Economy',tabs:[['bud','Budget'],['ovr','Overview']],body(){const n=NA[G.me];econ(n);if(M.tab==='ovr')return `<div class="card"><h4>${n.name}</h4>${kv([['GDP',fmtM(n.gdp*n.gi)],['GDP per person','$'+fmtN(n.gpc*n.gi)],['Population',fmtPop(n.pop)],['Provinces',n.own],['Growth',n.growth.toFixed(1)+'%'],['Jobless',n.jobless.toFixed(1)+'%'],['Inflation',n.infl.toFixed(1)+'%'],['GDP rank','#'+rankOf(x=>x.gdp*x.gi,n.id)]])}</div>`;
-  return `<div id="bud-top">${budgetTop()}</div><div class="grid2">${slider('tax','Taxes',0,60,'%')}${slider('intr','Interest rate',0,20,'%')}${slider('def','Defence',0,100,'%')}${slider('infra','Infrastructure',0,100,'%')}${slider('emp','Employment',0,100,'%')}</div><div id="bud-sum">${budgetSum()}</div>`}},
- pol:{title:'Politics',tabs:[['dec','Decrees'],['gov','Government']],body(){const n=NA[G.me];if(M.tab==='gov')return `<div class="card"><h4>Government</h4>${kv([['Ideology',n.ideo],['Freedom score (est.)',Math.round(n.free)+' / 100'],['Stability',Math.round(100-n.unrest)+'%'],['Political power',Math.floor(n.pp)+' (+'+(2+n.mod.pp).toFixed(1)+'/day)'],['Alliance',n.al>=0?ALS[n.al].name:'None']])}</div><div class="dim">Political power is earned every day. Spend it on decrees and diplomacy.</div>`;
-  return `<div class="dim" style="margin-bottom:8px">Political power: <b style="color:var(--or2)">${Math.floor(n.pp)}</b></div>`+DECREES.map(d=>`<div class="row"><div style="flex:1"><b>${d[1]}</b><div class="dim" style="font-size:13px">${d[2]}</div></div><button class="b or ${n.pp<d[3]?'off':''}" data-a="decree" data-v="${d[0]}">${d[3]} PP</button></div>`).join('')}},
- mil:{title:'Military',tabs:[['arm','Armies'],['rec','Recruit']],body(){const n=NA[G.me];econ(n);const mine=G.armies.filter(a=>a.o===G.me).sort((a,b)=>b.str-a.str);
-  if(M.tab==='rec'){const provs=P.filter(p=>p.owner===G.me&&p.ctrl===G.me).sort((a,b)=>b.n-a.n).slice(0,10);return `<div class="dim" style="margin-bottom:6px">Division cost: <b>${fmtM(n.recCost)}</b> · treasury ${fmtM(n.treasury)}</div>`+provs.map(p=>`<div class="row"><div style="flex:1"><b>${p.name}</b></div><button class="b ${n.treasury<n.recCost?'off':''}" data-a="recp" data-v="${p.id}:1">+1</button><button class="b or ${n.treasury<n.recCost*5?'off':''}" data-a="recp" data-v="${p.id}:5">+5</button></div>`).join('')}
-  return `<div class="card"><h4>Army</h4>${kv([['Divisions',n.army.toFixed(1)],['Upkeep / day',fmtM(n.upD)],['Armies',mine.length],['Strength rank','#'+rankOf(x=>armyStr(x.id),n.id)]])}</div>`+mine.map(a=>`<div class="row" data-a="selarmy" data-v="${a.id}" style="cursor:pointer"><div style="flex:1"><b>${P[a.at].name}</b><div class="dim" style="font-size:12px">${a.path.length?'moving':'idle'}${a.fight>0?' · fighting':''}</div></div><b>${a.str.toFixed(1)}</b></div>`).join('')}},
- dip:{title:'Diplomacy',tabs:[['war','War'],['sel','Selected country'],['nb','Neighbours'],['all','Alliance']],body(){return dipBody()}},
- res:{title:'Research',tabs:TECHS.filter(t=>t.tier===1).map(t=>[t.cat,t.catName]),body(){const n=NA[G.me];econ(n);const cat=M.tab;const list=TECHS.filter(t=>t.cat===cat);
-  const slots=n.slots.map((s,i)=>s?`<div class="card" style="margin:0"><b>${TBY[s.id].name}</b><div class="bar" style="margin-top:6px"><i style="width:${100-s.left/(TBY[s.id].tier*28+12)*100}%"></i></div></div>`:`<div class="card dim" style="margin:0">Slot ${i+1}: empty</div>`).join('');
-  const sel=M.tech?TBY[M.tech]:list[0];M.tech=sel.id;const cost=techCost(n,sel),open=sel.tier===1||n.techs[sel.cat+(sel.tier-1)],doneT=n.techs[sel.id];const free=n.slots.findIndex(s=>!s);
-  return `<div class="card"><h4>Research points</h4><b style="font-size:22px">${Math.floor(n.rp)}</b> <span class="pos">+${(n.rpD*.5).toFixed(1)} RP/day</span></div><div class="grid2" style="margin-bottom:10px">${slots}</div>
-  <div class="tree">${list.map(t=>`<button class="tn ${n.techs[t.id]?'done':n.slots.some(s=>s&&s.id===t.id)?'cur':(t.tier>1&&!n.techs[t.cat+(t.tier-1)])?'lock':''} ${t.id===sel.id?'sel':''}" data-a="tech" data-v="${t.id}"><span class="dim">Tier ${t.tier}</span>${t.name}</button>`).join('')}</div>
-  <div class="card" style="margin-top:10px"><h4>${sel.catName} · Tier ${sel.tier}</h4><b style="font-size:17px">${sel.name}</b><div style="margin:4px 0 8px">${sel.desc}</div><div class="dim" style="margin-bottom:8px">Cost ${cost} RP · ${Math.round(sel.tier*28+12)} days</div>
-  ${doneT?'<b class="pos">Researched</b>':`<button class="b or ${(!open||free<0||n.rp<cost)?'off':''}" data-a="dotech" data-v="${sel.id}">${!open?'Locked':free<0?'Slots full':n.rp<cost?'Need '+Math.ceil(cost-n.rp)+' more RP':'Start research'}</button>`}</div>`}},
- inf:{title(){return 'Country info · '+NA[M.nid!=null?M.nid:G.me].name},tabs:[['pol','Politics'],['eco','Economy'],['mil','Military']],body(){const id=M.nid!=null?M.nid:G.me,n=NA[id],me=NA[G.me];econ(n);
-  if(M.tab==='eco')return `<div class="card"><h4>Economy</h4>${kv([['GDP',fmtM(n.gdp*n.gi)],['GDP per person','$'+fmtN(n.gpc*n.gi)],['Tax rate',n.tax+'%'],['Income / day',fmtM(n.incD)],['Growth',n.growth.toFixed(1)+'%'],['Jobless',n.jobless.toFixed(1)+'%'],['Inflation',n.infl.toFixed(1)+'%'],['Provinces',n.own],['GDP rank','#'+rankOf(x=>x.gdp*x.gi,id)]])}</div>`;
-  if(M.tab==='mil'){const wl=G.wars.filter(w=>w.a===id||w.b===id);return `<div class="card"><h4>Military</h4>${kv([['Strength rank','#'+rankOf(x=>armyStr(x.id),id)],['Divisions',n.army.toFixed(1)],['Active personnel',fmtN(n.army*10000)],['Manpower',fmtPop(n.pop*.012)],['Reserves',fmtPop(n.pop*.004)],['Alliance',n.al>=0?ALS[n.al].name:'None'],['Total casualties',fmtN(n.casualties*10000)]])}</div>
-   <div class="card"><h4>Wars</h4>${wl.length?wl.map(w=>{const foe=w.a===id?w.b:w.a,sc=warScore(w,id);return `<div class="row">${flag(foe)}<div style="flex:1"><b>${NA[foe].name}</b><div class="dim" style="font-size:12px">Strength ${Math.round(armyStr(id))} vs ${Math.round(armyStr(foe))} · casualties ${fmtN((w.a===id?w.cas.a:w.cas.b)*10000)}</div></div><b class="${sc>=0?'pos':'neg'}">${sc>0?'+':''}${Math.round(sc)}</b></div>`}).join(''):'<span class="dim">At peace</span>'}</div>`}
-  return `<div class="card"><h4>Politics</h4>${kv([['Capital',n.cap>=0?P[n.cap].name:'–'],['Population',fmtPop(n.pop)],['Ideology',n.ideo],['Freedom score (est.)',Math.round(n.free)+' / 100'],['Stability',Math.round(100-n.unrest)+'%'],['Alliance',n.al>=0?ALS[n.al].name:'None'],...(id!==G.me?[['Opinion of you',Math.round(OP[id*N+G.me])]]:[])])}</div>${id!==G.me?`<div class="btns"><button class="b or" data-a="dip" data-v="${id}">Diplomacy</button></div>`:''}`}},
- more:{title:'More',tabs:[['rk','Rankings'],['set','Settings'],['help','How to play']],body(){
-  if(M.tab==='set')return `<div class="btns"><button class="b" data-a="snd">Sound: ${AU.on?'on':'off'}</button><button class="b rd" data-a="restart">Choose another nation</button></div>`;
-  if(M.tab==='help')return `<div class="card"><h4>Goal</h4>Own 30% of the world's provinces. Survive, grow, conquer.</div><div class="card"><h4>Controls</h4>Drag to pan, pinch or wheel to zoom. Tap an army, then tap a province to march there. Tap one of your provinces to recruit. Use the left buttons for budget, research, diplomacy and more. The game pauses while a panel is open.</div><div class="card"><h4>War</h4>Armies that enter enemy provinces fight and occupy them after a few days. Yellow and red glowing lines are active fronts. Win the war score, then draw up a peace deal that takes provinces.</div>`;
-  const k=M.rk||'gdp',r=ranks[k];const list=NA.filter(n=>n.alive).sort((a,b)=>r[1](b)-r[1](a));const myr=list.findIndex(n=>n.id===G.me)+1;
-  return `<div class="btns" style="margin-bottom:8px">${Object.keys(ranks).map(x=>`<button class="b ${x===k?'or':''}" data-a="rk" data-v="${x}">${ranks[x][0]}</button>`).join('')}</div><div class="dim" style="margin-bottom:6px">You are #${myr} of ${list.length} · world share ${Math.round(P.filter(p=>p.owner===G.me).length/P.length*100)}% of provinces (goal 30%)</div>`+list.slice(0,15).map((n,i)=>`<div class="row" ${n.id===G.me?'style="background:rgba(255,157,46,.12)"':''}><b style="width:28px">${i+1}</b>${flag(n.id)}<div style="flex:1"><b>${n.name}</b></div><b>${r[2](n)}</b></div>`).join('')}},
+ eco:{title:'Economy',tabs:[['bud','Budget'],['san','Sanctions'],['rp','Research points']],help:HELP.eco,body(){const n=NA[G.me];econ(n);
+  if(M.tab==='san'){const list=[];for(let i=0;i<N;i++)if(SAN[G.me*N+i]&&NA[i].alive)list.push(i);const t=dipTarget();
+   return `<div class="dim" style="margin-bottom:8px">Sanctioning a country costs <b>20 political power</b> and cuts their income. You have <b style="color:var(--or2)">${Math.floor(n.pp)}</b> PP.</div>${list.length?list.map(i=>`<div class="row">${flag(i)}<div style="flex:1"><b>${NA[i].name}</b><div class="dim" style="font-size:12px">Sanction in force</div></div><button class="b" data-a="unsan" data-v="${i}">Lift</button></div>`).join(''):`<div class="card">You have not sanctioned anyone.</div>`}<div class="card"><h4>Impose a sanction</h4><div class="row">${flag(t)}<div style="flex:1"><b>${NA[t].name}</b></div><button class="b rd ${n.pp<20||SAN[G.me*N+t]?'off':''}" data-a="sanction" data-v="${t}">Sanction · 20 PP</button></div></div>`}
+  if(M.tab==='rp'){const buy=Math.max(40,n.daily*.15);return `<div class="grid2"><div class="stat"><small>Research points</small><b>${Math.floor(n.rp)}</b></div><div class="stat"><small>RP / day</small><b class="pos">+${n.rpD.toFixed(1)}</b></div></div><div class="card" style="margin-top:10px"><h4>Where RP comes from</h4>${kv([['Base (economy size)',(0.8+Math.log10(Math.max(10,n.gdp))*.55).toFixed(2)],['Infrastructure & employment',((n.eq.res-1)*100).toFixed(0)+'%'],['Technologies','+'+(n.mod.res*100).toFixed(0)+'%']])}</div><div class="btns"><button class="b or ${n.treasury<buy?'off':''}" data-a="buyrp">Buy 20 RP · ${fmtM(buy)}</button></div>`}
+  return `${budgetTop()}<div style="height:8px"></div>${slider('tax','Taxes',0,60,'%',taxFx)}${slider('intr','Interest rate',0,20,'%',n=>'Inflation pressure '+(5-n.intr>0?'+':'')+((5-n.intr)*.65).toFixed(1)+' pts')}${slider('def','Defence',0,200,'%',defFx)}${slider('infra','Infrastructure',0,100,'%',n=>'+'+(n.infra*.004*100).toFixed(1)+'% research speed · '+fmtM(n.infD)+' a day')}${slider('emp','Employment',0,100,'%',n=>'Jobless pressure '+(16-n.emp*.12).toFixed(1)+' · '+fmtM(n.empD)+' a day')}<div id="bud-sum">${budgetSum()}</div>`}},
+ pol:{title:'Politics',help:HELP.pol,body(){const n=NA[G.me];return `<div class="dim" style="margin-bottom:8px">Political power: <b style="color:var(--or2)">${Math.floor(n.pp)}</b> <span class="pos">+${(2+n.mod.pp).toFixed(1)} a day</span>. Spend it with decrees, or with Diplomacy and other buttons on the left.</div>`+DECREES.map(d=>`<div class="row"><div style="flex:1"><b>${d[1]}</b><div class="dim" style="font-size:12px">${d[2]}</div></div><button class="b or ${n.pp<d[3]?'off':''}" data-a="decree" data-v="${d[0]}">${d[3]} PP</button></div>`).join('')}},
+ mil:{title:'Military',help:HELP.mil,body(){const n=NA[G.me];econ(n);const rk=powerRank(G.me);const spots=P.filter(p=>p.owner===G.me&&p.ctrl===G.me);
+  let html=`<div class="card" style="color:var(--or)"><b>Superpower strength ${rk.s} · #${rk.r} of ${rk.of}</b></div><div class="grid2"><div class="card"><h4>Military strength</h4><b>${Math.round(n.army)} divisions</b>${spark(n.hist.str,'#ff8a4a')}</div><div class="card"><h4>Ready manpower (live)</h4><b>${fmtN(readyMan(n))}</b>${spark(n.hist.man,'#5ec8ff')}</div><div class="card"><h4>Active personnel ${n.def>=100?'+'+Math.round((n.def-80)*.4)+'% (conscription)':''}</h4><b>${fmtN(activePer(n))}</b></div><div class="card"><h4>Reserves · paramilitary</h4><b>${fmtN(reservesOf(n))}</b></div></div>`;
+  html+=`<div class="card"><h4>Recruit</h4><div class="dim" style="margin-bottom:6px">Upkeep ${fmtM(n.upDiv)} / division / day · recruit cost ${fmtM(n.recCost)}</div>`+(spots.length?`<div class="btns"><button class="b or ${n.treasury<n.recCost?'off':''}" data-a="recp" data-v="${(n.cap>=0&&P[n.cap].ctrl===G.me?n.cap:spots[0].id)}:1">+1 at home</button><button class="b ${n.treasury<n.recCost*5?'off':''}" data-a="recp" data-v="${(n.cap>=0&&P[n.cap].ctrl===G.me?n.cap:spots[0].id)}:5">+5 at home</button></div>`:'<div class="dim">No controlled home provinces to recruit in.</div>')+'</div>';
+  const armies=G.armies.filter(a=>a.o===G.me).sort((a,b)=>b.str-a.str).slice(0,12);
+  html+=`<div class="card"><h4>Armies</h4>`+armies.map(a=>`<div class="row" data-a="selarmy" data-v="${a.id}" style="cursor:pointer"><div style="flex:1"><b>${P[a.at].name}</b><div class="dim" style="font-size:12px">${a.path.length?'On the move':'Idle'}</div></div><b>${a.str.toFixed(1)}</b></div>`).join('')+'</div>';
+  return html}},
+ dip:{title:'Diplomacy',tabs:[['war','War'],['sel','Selected country'],['nb','Neighbours'],['al','Alliance']],help:HELP.dip,body:()=>dipBody()},
+ res:{title:'Research',help:HELP.res,body(){const n=NA[G.me];econ(n);M.rcat=M.rcat||'eco';const used=n.slots.filter(Boolean).length;const spd=Math.round(n.eq.res*100);
+  const head=`<div class="grid2" style="grid-template-columns:1.3fr .7fr .7fr"><div class="stat"><small>Research points</small><b>${Math.floor(n.rp)} <span class="pos" style="font-size:13px">+${n.rpD.toFixed(1)} a day</span></b></div><div class="stat"><small>Slots</small><b>${used}/2</b></div><div class="stat"><small>Speed</small><b>${spd}%</b></div></div>`;
+  const slots=`<div class="slots">${[0,1].map(i=>{const sl=n.slots[i];if(!sl)return `<div class="slot"><b>Free slot</b><span class="dim">Ready for a new project</span></div>`;const t=TBY[sl.id];return `<div class="slot busy"><b>${t.name}</b><span class="dim">${Math.ceil(sl.left)} days left</span></div>`}).join('')}</div>`;
+  const cats=`<div class="cats">${CATS.map(([id,name,col])=>{const p=catProgress(n,id);return `<button class="cat ${M.rcat===id?'on':''}" data-a="rcat" data-v="${id}"><i class="cb" style="background:${col}"></i><div style="flex:1"><b>${name}</b><div class="dim" style="font-size:12px">${p.done}/${p.all} · ${p.ready} ready</div></div></button>`}).join('')}</div>`;
+  const list=TECHS.filter(t=>t.cat===M.rcat);
+  const tree=`<div class="card"><h4>${(CATS.find(c=>c[0]===M.rcat)||[])[1]||''}</h4><div class="tree">${list.map(t=>{const done=!!n.techs[t.id],cur=n.slots.some(s=>s&&s.id===t.id),lock=t.tier>1&&!n.techs[t.cat+(t.tier-1)];const cls=done?'done':cur?'cur':lock?'lock':'';const days=10+40*t.tier;
+   return `<button class="tn ${cls} ${M.tech===t.id?'sel':''}" data-a="tech" data-v="${t.id}"><span style="font-size:10px;color:var(--or2)">TIER ${'I'.repeat(t.tier)} · ${techCost(n,t)} RP · ${days} days</span><b>${t.name}</b></button>`}).join('')}</div></div>`;
+  let detail='';
+  if(M.tech&&TBY[M.tech]){const t=TBY[M.tech],done=!!n.techs[t.id],cur=n.slots.find(s=>s&&s.id===t.id),lock=t.tier>1&&!n.techs[t.cat+(t.tier-1)];const nxt=TECHS.find(x=>x.cat===t.cat&&x.tier===t.tier+1);
+   const req=t.tier===1?'None':(TBY[t.cat+(t.tier-1)]||{}).name||'Previous tier';
+   const free=n.slots.findIndex(s=>!s);const lab=cur?'Resume research':done?'Researched':lock?'Locked':(free<0?'No free slot':'Start research');
+   detail=`<div class="card"><h4>${t.name}</h4><div class="kv"><span>EFFECTS</span><span>${t.desc}</span><span>REQUIRES</span><span>${req}</span><span>UNLOCKS</span><span>${nxt?nxt.name:'—'}</span><span>COST</span><span>${techCost(n,t)} RP · ${10+40*t.tier} days</span></div><div class="btns" style="margin-top:10px"><button class="b or ${done||lock||(free<0&&!cur)||n.rp<techCost(n,t)&&!cur?'off':''}" data-a="dotech" data-v="${t.id}">${lab}</button></div></div>`}
+  return head+slots+`<div class="reslay">${cats}<div>${tree}${detail}</div></div>`}},
+ inf:{title(){return NA[M.nid!=null?M.nid:G.me].name},tabs:[['pol','Politics'],['eco','Economy'],['mil','Military']],help:HELP.inf,body(){const id=M.nid!=null?M.nid:G.me,n=NA[id];econ(n);const popCh=n.pop-n.pop0;const fs=(n.free/10).toFixed(1);
+  let body='';
+  if(M.tab==='pol')body=`<div class="card">${kv([['Capital',n.cap>=0?P[n.cap].name:'—'],['Population',fmtPop(n.pop)+` <span class="${popCh>=0?'pos':'neg'}">(${popCh>=0?'+':''}${fmtPop(popCh)} since start)</span>`],['Population growth',`<span class="${n.popG<0?'neg':''}">${n.popG>=0?'+':''}${n.popG.toFixed(2)}% a year</span>`],['Former government',n.former||'—'],['Ideology',n.ideo],['Sub-ideology',n.subIdeo||'—'],['Freedom score',fs+' / 10']])}</div>`;
+  else if(M.tab==='eco'){body=`<div class="card">${kv([['GDP',fmtM(n.gdp)],['Treasury',fmtM(n.treasury)],['Income / day',fmtM(n.incD)],['Growth',n.growth.toFixed(1)+'%'],['Unemployment',n.jobless.toFixed(1)+'%'],['Inflation',n.infl.toFixed(1)+'%']])}</div>`}
+  else {const rk=powerRank(id);const wars=G.wars.filter(w=>w.a===id||w.b===id);
+   body=`<div class="card" style="color:var(--or)"><b>Superpower strength ${rk.s} · #${rk.r} of ${rk.of}</b></div><div class="grid2"><div class="card"><h4>Military strength</h4><b>${Math.round(n.army)} divisions</b>${spark(n.hist.str,'#ff8a4a')}</div><div class="card"><h4>Ready manpower (live)</h4><b>${fmtN(readyMan(n))}</b>${spark(n.hist.man,'#5ec8ff')}</div><div class="card"><h4>Active personnel ${n.def>=100?'+'+(Math.round((n.def-80)*.4))+'% (conscription)':''}</h4><b>${fmtN(activePer(n))}</b></div><div class="card"><h4>Reserves · paramilitary</h4><b>${fmtN(reservesOf(n))}</b></div></div>`;
+   if(n.al>=0){const A=ALS[n.al];let comb=0;for(const m of A.members)comb+=powerOf(NA[m]);
+    body+=`<div class="card"><h4>Alliance</h4><b>Member of ${A.name}</b><div class="dim" style="margin-top:4px">${A.members.size} members · combined strength ${Math.round(comb)}. If ${n.name} is attacked, its allies join the war. Ideological fit with its allies: ${ideoFit(id)}%</div></div>`}
+   if(wars.length){body+=`<div class="card"><h4>AT WAR</h4>`+wars.map(w=>{const foe=w.a===id?w.b:w.a,sc=warScore(w,id);const attacked=w.atk!==id;const casUs=w.a===id?w.cas.a:w.cas.b,casThem=w.a===id?w.cas.b:w.cas.a;
+    return `<div style="margin-bottom:8px">${flag(foe)} <b>vs ${NA[foe].name}</b> day ${G.day-w.start} · ${attacked?'we were attacked':'we declared'} · War score <b class="${sc>=0?'pos':'neg'}">${sc>=0?'+':''}${Math.round(sc)}</b> · strength ${Math.round(armyStr(id))} vs ${Math.round(armyStr(foe))} · casualties ${fmtN(casUs*10000)}</div>`}).join('')+'</div>'}
+  }
+  return ciHead(n)+body}},
+ more:{title:'More',tabs:[['rk','Rankings'],['set','Settings'],['help','How to play']],help:HELP.more,body(){if(M.tab==='set')return `<div class="card"><div class="row"><div style="flex:1"><b>Sound</b></div><button class="b ${AU.on?'or':''}" data-a="snd">${AU.on?'On':'Off'}</button></div></div><div class="btns"><button class="b rd" data-a="restart">Abandon and pick a new nation</button></div>`;
+  if(M.tab==='help')return `<div class="card"><h4>How to play</h4><p>Tap an army, then tap a province to march there. You can only enter your own land, allied land, or a country you are at war with.</p><p>Open Diplomacy to declare war (25 political power). Occupying a province takes a few days. Peace deals let you keep what you hold if the other side will accept.</p><p>Spend political power with the buttons on the left: decrees, diplomacy, sanctions and customising your nation.</p><p>Pinch to zoom, drag to pan. The game pauses while a menu is open.</p></div>`;
+  const key=M.rk||'str';const rows=NA.filter(n=>n.alive).map(n=>({n,str:powerOf(n),gdp:n.gdp,army:n.army||0,pop:n.pop})).sort((a,b)=>b[key]-a[key]).slice(0,20);
+  return `<div class="btns" style="margin-bottom:8px"><button class="b ${key==='str'?'or':''}" data-a="rk" data-v="str">Strength</button><button class="b ${key==='gdp'?'or':''}" data-a="rk" data-v="gdp">GDP</button><button class="b ${key==='army'?'or':''}" data-a="rk" data-v="army">Army</button><button class="b ${key==='pop'?'or':''}" data-a="rk" data-v="pop">Population</button></div>`+rows.map((r,i)=>`<div class="row">${i+1}. ${flag(r.n.id)}<div style="flex:1"><b>${r.n.name}</b></div><b>${key==='gdp'||key==='pop'?(key==='gdp'?fmtM(r.gdp):fmtPop(r.pop)):Math.round(r[key])}</b></div>`).join('')}},
  peace:{title(){return 'Peace deal · '+NA[M.foe].name},body(){const w=warOf(G.me,M.foe);if(!w)return 'No war.';const sc=warScore(w,G.me);M.dem=M.dem||[];
   let html=`<div class="card"><h4>War score</h4><b class="${sc>=0?'pos':'neg'}" style="font-size:22px">${sc>0?'+':''}${Math.round(sc)}</b> <span class="dim">Strength ${Math.round(armyStr(G.me))} vs ${Math.round(armyStr(M.foe))}</span></div>`;
   const prov=P.filter(p=>p.owner===M.foe&&p.ctrl===G.me);let cost=0;for(const pid of M.dem)cost+=demandCost(P[pid]);
@@ -639,20 +769,26 @@ const MODALS={
 function dipTarget(){let t=G.dipN;if(t==null||t===G.me||!NA[t].alive){const nb=neighNations(G.me).filter(x=>NA[x].alive);t=nb.length?nb.sort((a,b)=>armyStr(b)-armyStr(a))[0]:(G.me===0?1:0)}return t}
 function dipBody(){const me=NA[G.me];const tab=M.tab;
  if(tab==='war'){const ws=G.wars.filter(w=>w.a===G.me||w.b===G.me);if(!ws.length)return '<div class="card"><b class="pos">You are at peace.</b><div class="dim" style="margin-top:6px">Pick a neighbour in the <b>Neighbours</b> tab to declare war, or tap an enemy province on the map.</div></div>';
-  return ws.map(w=>{const foe=w.a===G.me?w.b:w.a,sc=warScore(w,G.me),a=armyStr(G.me),b=armyStr(foe);const land=P.filter(p=>p.owner===foe&&p.coast).sort((x,y)=>(y.ctrl===G.me?-1:1)-(x.ctrl===G.me?-1:1)||y.n-x.n)[0];
-   return `<div class="card"><div class="row">${flag(foe)}<div style="flex:1"><b style="font-size:17px">${NA[foe].name}</b><div class="dim" style="font-size:12px">${G.day-w.start} days of war</div></div><b class="${sc>=0?'pos':'neg'}" style="font-size:20px">${sc>0?'+':''}${Math.round(sc)}</b></div>
-   <div class="dim" style="font-size:12px;margin:6px 0 2px">Strength ${Math.round(a)} vs ${Math.round(b)}</div><div class="bar"><i style="width:${a/(a+b||1)*100}%"></i></div>
-   <div class="kv" style="margin:8px 0"><span>Casualties (you / them)</span><span>${fmtN((w.a===G.me?w.cas.a:w.cas.b)*10000)} / ${fmtN((w.a===G.me?w.cas.b:w.cas.a)*10000)}</span><span>Landing site</span><span>${land?land.name:'–'}</span></div>
-   <div class="btns">${land?`<button class="b" data-a="goto" data-v="${land.id}">Show landing site</button>`:''}<button class="b or" data-a="peace" data-v="${foe}">Peace deal</button></div></div>`}).join('')}
+  return ws.map(w=>{const foe=w.a===G.me?w.b:w.a,sc=warScore(w,G.me),fi=frontInfo(G.me,foe);const [sa,sb]=fi.strHere;const a=sa||armyStr(G.me),b=sb||armyStr(foe);const land=P.filter(p=> (p.owner===foe||p.ctrl===foe)&&p.coast).sort((x,y)=>(y.port?1:0)-(x.port?1:0)||y.n-x.n);
+   const why=(typeof w.called==='number')?`Defending ${NA[w.called].name} (ally)`:(w.atk===G.me?'We declared war':'We were attacked');
+   const beach=w.landing!=null?P[w.landing]: (fi.ports[0]||null);
+   return `<div class="card"><div class="row">${flag(foe)}<div style="flex:1"><b style="font-size:17px">${NA[foe].name}</b><div class="dim" style="font-size:12px">${why} · day ${G.day-w.start}</div></div><b class="${sc>=0?'pos':'neg'}" style="font-size:20px">${sc>0?'+':''}${Math.round(sc)}</b></div>
+   <div class="dim" style="font-size:12px;margin:6px 0 2px">Strength here ${Math.round(a)} vs ${Math.round(b)} · ${warMood(sc)}</div><div class="bar"><i style="width:${a/(a+b||1)*100}%"></i></div>
+   <div class="kv" style="margin:8px 0"><span>Casualties (you / them)</span><span>${fmtN((w.a===G.me?w.cas.a:w.cas.b)*10000)} / ${fmtN((w.a===G.me?w.cas.b:w.cas.a)*10000)}</span>
+   <span>Front terrain</span><span>front mostly ${fi.terr}${fi.slow?` · advance ${fi.slow}% slower`:''}</span>
+   <span>Land fronts / sea approaches</span><span>${fi.land} land · ${fi.sea} sea</span>
+   <span>Beachhead</span><span>${beach?'supplied through '+(beach.portName||beach.name):'no landing yet'}</span></div>
+   <div class="btns">${land.length?`<button class="b" data-a="pickland" data-v="${foe}">Choose landing site</button>`:''}<button class="b or" data-a="peace" data-v="${foe}">Peace deal</button></div>
+   ${M.landFor===foe?`<div class="card" style="margin-top:8px"><h4>Landing site</h4>`+land.slice(0,8).map(p=>`<div class="row" data-a="setland" data-v="${p.id}" style="cursor:pointer"><div style="flex:1"><b>${p.name}</b><div class="dim" style="font-size:12px">${p.port?'Port':'Coast'} · ${p.terr}</div></div>${w.landing===p.id?'<span class="pos">Selected</span>':''}</div>`).join('')+'</div>':''}</div>`}).join('')}
  if(tab==='sel'){const t=dipTarget();G.dipN=t;const n=NA[t],w=warOf(G.me,t);const op=Math.round(OP[t*N+G.me]);const al=allied(G.me,t),nap=NAP[G.me*N+t],trd=TRD[G.me*N+t];
-  return `<div class="card"><div class="row">${flag(t)}<div style="flex:1"><b style="font-size:17px">${n.name}</b><div class="dim" style="font-size:12px">${n.ideo} · ${fmtM(n.gdp)}</div></div><div style="text-align:right"><b>${Math.round(armyStr(t))} div</b><div class="${op>=0?'pos':'neg'}" style="font-size:12px">Opinion ${op>0?'+':''}${op}</div></div></div>
+  return `<div class="card"><div class="row">${flag(t)}<div style="flex:1"><b style="font-size:17px">${n.name}</b><div class="dim" style="font-size:12px">${n.ideo} · ${fmtM(n.gdp)}</div></div><div style="text-align:right"><b>strength ${Math.round(powerOf(n))}</b><div class="${op>=0?'pos':'neg'}" style="font-size:12px">Opinion ${op>0?'+':''}${op}</div></div></div>
   ${kv([['Relation',w?'<b class="neg">At war</b>':al?'<b class="pos">Allied</b>':'Peace'],['Non-aggression pact',nap?'Yes':'No'],['Trade deal',trd?'Yes':'No'],['Alliance',n.al>=0?ALS[n.al].name:'None']])}</div>
   <div class="dim" style="margin-bottom:6px">Political power: <b style="color:var(--or2)">${Math.floor(me.pp)}</b></div><div class="btns">
   ${w?`<button class="b or" data-a="peace" data-v="${t}">Peace deal</button>`:`${al?'':`<button class="b rd ${me.pp<25?'off':''}" data-a="war" data-v="${t}">Declare war · 25 PP</button>`}<button class="b ${me.pp<30||al?'off':''}" data-a="dalliance" data-v="${t}">Offer alliance · 30 PP</button><button class="b ${me.pp<15||nap?'off':''}" data-a="dnap" data-v="${t}">Non-aggression · 15 PP</button><button class="b ${me.pp<15||trd?'off':''}" data-a="dtrade" data-v="${t}">Trade deal · 15 PP</button><button class="b ${me.pp<10?'off':''}" data-a="drel" data-v="${t}">Improve relations · 10 PP</button>`}</div>`}
  if(tab==='nb'){const nb=neighNations(G.me).filter(x=>NA[x].alive).sort((a,b)=>armyStr(b)-armyStr(a));if(!nb.length)return '<div class="dim">No neighbours.</div>';
-  return nb.map(x=>{const n=NA[x];const alike=Math.max(0,Math.round(100-Math.abs(n.free-me.free)*.9));return `<div class="row" data-a="dsel" data-v="${x}" style="cursor:pointer">${flag(x)}<div style="flex:1"><b>${n.name}</b><div class="dim" style="font-size:12px">${alike}% alike · ${n.al>=0?ALS[n.al].name:'no alliance'}</div></div><div style="text-align:right"><b>${Math.round(armyStr(x))} div</b>${atWar(G.me,x)?'<div class="neg" style="font-size:12px">WAR</div>':allied(G.me,x)?'<div class="pos" style="font-size:12px">ALLY</div>':''}</div></div>`}).join('')}
- // alliance
- if(me.al>=0){const A=ALS[me.al];return `<div class="card"><h4>${A.name}</h4>`+[...A.members].map(x=>`<div class="row">${flag(x)}<div style="flex:1"><b>${NA[x].name}</b></div><b>${Math.round(armyStr(x))} div</b></div>`).join('')+`</div><div class="btns"><button class="b rd" data-a="leave">Leave alliance</button></div>`}
+  return nb.map(x=>{const n=NA[x];const alike=Math.max(0,Math.round(100-Math.abs(n.free-me.free)*.9));return `<div class="row" data-a="dsel" data-v="${x}" style="cursor:pointer">${flag(x)}<div style="flex:1"><b>${n.name}</b><div class="dim" style="font-size:12px">strength ${Math.round(powerOf(n))} · ${alike}% alike · ${n.al>=0?ALS[n.al].name:'no alliance'}</div></div>${atWar(G.me,x)?'<div class="neg" style="font-size:12px">WAR</div>':allied(G.me,x)?'<div class="pos" style="font-size:12px">ALLY</div>':''}</div>`}).join('')}
+ if(me.al>=0){const A=ALS[me.al];let comb=0;for(const m of A.members)comb+=powerOf(NA[m]);
+  return `<div class="card"><h4>${A.name}</h4><div class="dim" style="margin-bottom:8px">${A.members.size} members · combined strength ${Math.round(comb)}. If ${me.name} is attacked, its allies join the war. Ideological fit with its allies: ${ideoFit(G.me)}%</div>`+[...A.members].map(x=>`<div class="row">${flag(x)}<div style="flex:1"><b>${NA[x].name}</b></div><b>${Math.round(armyStr(x))} div</b></div>`).join('')+`</div><div class="btns"><button class="b rd" data-a="leave">Leave alliance</button></div>`}
  return `<div class="dim" style="margin-bottom:8px">You are not in an alliance. Members share military access and join each other's wars.</div>`+ALS.map((A,i)=>A.members.size?`<div class="row"><div style="flex:1"><b>${A.name}</b><div class="dim" style="font-size:12px">${A.members.size} members</div></div><button class="b ${me.pp<20?'off':''}" data-a="join" data-v="${i}">Apply · 20 PP</button></div>`:'').join('')+`<div class="btns" style="margin-top:10px"><button class="b or ${me.pp<60?'off':''}" data-a="create">Found your own alliance · 60 PP</button></div>`}
 // ---------- actions ----------
 function toast(h){const e=$('#toast');e.innerHTML=h;e.classList.remove('show');void e.offsetWidth;e.classList.add('show')}
@@ -660,16 +796,22 @@ function spend(n,pp){if(n.pp<pp){SFX.deny();return false}n.pp-=pp;return true}
 function act(a,v,el){const me=NA[G.me];
  switch(a){
  case 'close':closeModal();break;
- case 'tab':M.tab=v;M.tech=null;renderModal();SFX.click();break;
+ case 'tab':M.tab=v;M.tech=null;M.helpOn=false;M.landFor=null;renderModal();SFX.click();break;
+ case 'help':M.helpOn=!M.helpOn;renderModal();break;
  case 'rk':M.rk=v;renderModal();break;
  case 'snd':setSnd(!AU.on);renderModal();break;
  case 'restart':closeModal();toPick();break;
  case 'decree':{const d=DECREES.find(x=>x[0]===v);if(spend(me,d[3])){d[4](me);SFX.ok();toast(d[1]+': '+d[2])}renderModal();break}
  case 'tech':M.tech=v;renderModal();break;
+ case 'rcat':M.rcat=v;M.tech=null;renderModal();break;
  case 'dotech':{const t=TBY[v],s=me.slots.findIndex(x=>!x);if(s>=0&&startTech(me,t,s)){SFX.buy()}else SFX.deny();renderModal();break}
  case 'recp':{const[pid,k]=v.split(':').map(Number);if(recruit(G.me,pid,k))SFX.buy();else SFX.deny();renderModal();break}
  case 'selarmy':{const ar=G.armies.find(x=>x.id==v);closeModal();if(ar){selectArmies([ar]);const p=P[ar.at];camTo(p.cx-(uiPad().l/2)/Math.max(cam.s,.8),p.cy,Math.max(cam.s,.8))}break}
  case 'goto':{const p=P[+v];closeModal();selectProv(p.id);camTo(p.cx,p.cy,Math.max(cam.s,1.2));break}
+ case 'showc':{const id=+v;closeModal();focusNation(id,.6);break}
+ case 'cust':M.cust=true;renderModal();break;
+ case 'custx':M.cust=false;renderModal();break;
+ case 'savelead':{const inp=document.getElementById('lead-in');const nm=(inp&&inp.value||'').trim();if(!nm){SFX.deny();break}if(!spend(me,10))break;me.leader=nm.slice(0,40);M.cust=false;toast('Leader name updated.');SFX.ok();renderModal();break}
  case 'dip':G.dipN=+v;closeModal();openModal('dip','sel');break;
  case 'info':closeModal();openModal('inf','pol',{nid:+v});break;
  case 'war':{const t=+v;if(G.me===t)break;if(!spend(me,25))break;const ok=declareWar(G.me,t);if(!ok)me.pp+=25;G.msg='';closeModal();renderAfterWar();break}
@@ -678,6 +820,11 @@ function act(a,v,el){const me=NA[G.me];
  case 'dnap':{const t=+v;if(!spend(me,15))break;if(OP[t*N+G.me]>-15){NAP[G.me*N+t]=NAP[t*N+G.me]=1;OP[t*N+G.me]+=8;toast('Non-aggression pact signed with '+NA[t].name);SFX.ok()}else{toast(NA[t].name+' refused.');SFX.deny()}renderModal();break}
  case 'dtrade':{const t=+v;if(!spend(me,15))break;if(OP[t*N+G.me]>-5){TRD[G.me*N+t]=TRD[t*N+G.me]=1;me.rpBoost=(me.rpBoost||1)*1.03;me.gi*=1.01;toast('Trade deal with '+NA[t].name+': economy +1%');SFX.ok()}else{toast(NA[t].name+' refused.');SFX.deny()}renderModal();break}
  case 'drel':{const t=+v;if(spend(me,10)){OP[t*N+G.me]+=15;OP[G.me*N+t]+=15;SFX.ok()}renderModal();break}
+ case 'sanction':{const t=+v;if(SAN[G.me*N+t])break;if(!spend(me,20))break;SAN[G.me*N+t]=1;OP[t*N+G.me]-=20;toast('Sanctions imposed on '+NA[t].name);SFX.ok();renderModal();break}
+ case 'unsan':{const t=+v;SAN[G.me*N+t]=0;toast('Sanctions lifted.');renderModal();break}
+ case 'buyrp':{const buy=Math.max(40,me.daily*.15);if(me.treasury<buy){SFX.deny();break}me.treasury-=buy;me.rp+=20;SFX.buy();renderModal();break}
+ case 'pickland':M.landFor=+v;renderModal();break;
+ case 'setland':{const pid=+v;const ww=G.wars.find(x=>(x.a===G.me||x.b===G.me)&&(x.a===P[pid].owner||x.b===P[pid].owner||x.a===P[pid].ctrl||x.b===P[pid].ctrl));if(ww){ww.landing=pid;toast('Landing site: '+P[pid].name);SFX.ok();M.landFor=null;renderModal()}break}
  case 'peace':closeModal(true);M={id:'peace',tab:null,foe:+v,dem:[]};renderModal();break;
  case 'dem':{const id=+v;M.dem=M.dem.includes(id)?M.dem.filter(x=>x!==id):M.dem.concat(id);renderModal();break}
  case 'proposePeace':{const foe=M.foe;if(evalPeace(foe,G.me,M.dem)){makePeace(G.me,foe,M.dem);closeModal();renderAfterWar()}else{toast(NA[foe].name+' rejected the peace terms.');SFX.deny()}break}
@@ -694,7 +841,7 @@ function act(a,v,el){const me=NA[G.me];
  case 'stop':for(const a of G.selA){a.path=[];a.p=0}selUpdate(true);break;
  case 'desel':clearSel();break;
  }}
-function renderAfterWar(){selUpdate(true);G.fdirty=true}
+function renderAfterWar(){selUpdate(true);G.fdirty=true;warBarUpdate()}
 // ---------- events ----------
 function checkEvents(){if(!G||M||!G.events.length||G.phase!=='play')return;const e=G.events.shift();const nm=x=>`<b style="color:${NA[x].hex}">${NA[x].name}</b>`;
  let ev=null;
@@ -704,30 +851,28 @@ function checkEvents(){if(!G||M||!G.events.length||G.phase!=='play')return;const
  else if(e.type==='ally'){if(NA[G.me].al>=0||NA[e.from].al>=0&&false)return checkEvents();ev={title:'Alliance offer',html:`<div class="card">${nm(e.from)} wants to form an alliance with you.</div>`,btns:[['yes','Accept','or'],['no','Decline']],e}}
  if(!ev)return;SFX.event();M={id:'ev',tab:null,ev};G.mpause=true;renderModal()}
 function evButton(v){const e=M.ev.e;closeModal(true);const me=G.me;
- if(e.type==='call'&&v==='yes')declareWar(me,e.foe,false,true);
+ if(e.type==='call'&&v==='yes')declareWar(me,e.foe,false,e.ally);
  else if(e.type==='demand'&&v==='yes')makePeace(e.ai,me,e.dem);
  else if(e.type==='white'&&v==='yes')makePeace(e.ai,me,[]);
  else if(e.type==='ally'&&v==='yes'){formAlliance(me,e.from)}
  M=null;ovs.innerHTML='';G.mpause=false;checkEvents();selUpdate(true)}
 // ---------- pick ----------
-function toPick(){newGame(-1,{quiet:true,seed:5});G.phase='pick';G.paused=true;paintAll();paintFront();updateLabels();hudHide(true);worldFit();$('#pick').classList.remove('hide');pickNation(BYN['Italy'],false)}
-function hudHide(pick){for(const id of['#nav','#bar','#sel'])$(id).classList.toggle('hide',pick);$('#title').classList.toggle('hide',!pick);$('#pick').classList.toggle('hide',!pick);if(pick)$('#news').innerHTML=''}
+function toPick(){newGame(-1,{quiet:true,seed:5});G.phase='pick';G.paused=true;paintAll();paintFront();updateLabels();hudHide(true);worldFit();$('#pick').classList.remove('hide');const wb=$('#warbar');if(wb)wb.classList.remove('show');pickNation(BYN['Italy'],false)}
+function hudHide(pick){for(const id of['#nav','#bar','#sel'])$(id).classList.toggle('hide',pick);$('#title').classList.toggle('hide',!pick);$('#pick').classList.toggle('hide',!pick);const wb=$('#warbar');if(wb)wb.classList.toggle('show',!pick&&G&&G.phase==='play'&&G.wars.some(w=>w.a===G.me||w.b===G.me));if(pick)$('#news').innerHTML=''}
 let pickId=-1;
 function pickNation(id,focus){pickId=id;const n=NA[id];makeHighlight(null);const pr=P.filter(p=>p.c===id);const prov=pr[0];if(prov)makeHighlightMulti(pr);
- $('#pick').innerHTML=`<div class="row" style="border:0"><span class="fl" style="background:${n.hex};width:38px;height:26px"></span><div style="flex:1"><div class="n">${n.name}</div><div class="dim" style="font-size:13px">Pop ${fmtPop(n.pop)} · GDP ${fmtM(n.gdp)} · ${n.A0} divisions · ${pr.length} provinces</div></div></div><div class="btns" style="margin-top:6px"><button class="b or" data-a="play" style="flex:1">Play as ${n.name}</button><button class="b" data-a="list">Choose from list</button></div>`;
+ $('#pick').innerHTML=`<div class="row" style="border:0"><span class="fl" style="background:${n.hex};width:38px;height:26px"></span><div style="flex:1"><div class="n">${n.name}</div><div class="dim" style="font-size:13px">${n.iso} · Pop ${fmtPop(n.pop)} · GDP ${fmtM(n.gdp)} · ${n.A0} divisions · ${pr.length} provinces</div></div></div><div class="btns" style="margin-top:6px"><button class="b or" data-a="play" style="flex:1">Play as ${n.name}</button><button class="b" data-a="list">Choose from list</button></div>`;
  if(focus)focusNation(id,.55)}
-function makeHighlightMulti(prs){// highlight whole nation (all provinces)
- let a=1e9,b=1e9,c=-1,d=-1;for(const p of prs){a=Math.min(a,p.minx);b=Math.min(b,p.miny);c=Math.max(c,p.maxx);d=Math.max(d,p.maxy)}a-=1;b-=1;const w=c-a+2,h=d-b+2;const cn=document.createElement('canvas');cn.width=w;cn.height=h;const cx=cn.getContext('2d'),im=cx.createImageData(w,h),u=new Uint32Array(im.data.buffer);const ids=new Set(prs.map(p=>p.id));
+function makeHighlightMulti(prs){let a=1e9,b=1e9,c=-1,d=-1;for(const p of prs){a=Math.min(a,p.minx);b=Math.min(b,p.miny);c=Math.max(c,p.maxx);d=Math.max(d,p.maxy)}a-=1;b-=1;const w=c-a+2,h=d-b+2;const cn=document.createElement('canvas');cn.width=w;cn.height=h;const cx=cn.getContext('2d'),im=cx.createImageData(w,h),u=new Uint32Array(im.data.buffer);const ids=new Set(prs.map(p=>p.id));
  for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){if(x<0||y<0||x>=GW||y>=GH)continue;const i=y*GW+x;if(!ids.has(pgrid[i]))continue;const edge=!ids.has(pgrid[i-1])||!ids.has(pgrid[i+1])||!ids.has(pgrid[i-GW])||!ids.has(pgrid[i+GW]);u[(y-b)*w+(x-a)]=edge?pack(255,255,255):pack(255,255,255,60)}
  cx.putImageData(im,0,0);hl={c:cn,x:a,y:b}}
 function startGame(id,opts){setTimeout(barH,60);newGame(id,opts||{});G.phase='play';G.spi=1;G.speed=1;G.paused=false;G.mpause=false;G.selA=null;G.sel=null;hl=null;
- paintAll();paintFront();updateLabels();hudHide(false);buildNav();buildBar();hudUpdate();$('#spd').addEventListener('click',()=>{});
- focusNation(id,.6);setTimeout(()=>{toast('You now lead '+NA[id].name+'.<br>You earn political power every day: spend it with the buttons on the left.');},300)}
+ paintAll();paintFront();updateLabels();hudHide(false);buildNav();buildBar();hudUpdate();
+ focusNation(id,.6);setTimeout(()=>{toast('You now lead '+NA[id].name+'. You earn political power every day: spend it with the buttons on the left.');},300)}
 // ---------- input ----------
 const ptr=new Map();let pinch=null;
 function hitArmy(x,y){let best=null,bd=1e9;for(const h of hits){const d=hyp(h[0]-x,h[1]-y);if(d<h[3]+6&&d<bd){bd=d;best=h[2]}}return best}
 function provAt(x,y){const[wx,wy]=s2w(x,y);const cx=Math.floor((wx-X0)/CELL),cy=Math.floor((wy-Y0)/CELL);if(cx<0||cy<0||cx>=GW||cy>=GH)return-1;let id=pgrid[cy*GW+cx];if(id>=0)return id;
- // nearest land within 10px
  const r=Math.ceil(10/(cam.s*CELL));let best=-1,bd=1e9;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const xx=cx+dx,yy=cy+dy;if(xx<0||yy<0||xx>=GW||yy>=GH)continue;const q=pgrid[yy*GW+xx];if(q>=0){const d=dx*dx+dy*dy;if(d<bd){bd=d;best=q}}}return best}
 function onTap(x,y){ac();if(!G)return;
  if(G.phase==='pick'){const p=provAt(x,y);if(p>=0){pickNation(P[p].c,false);SFX.click()}return}
@@ -741,14 +886,20 @@ function onTap(x,y){ac();if(!G)return;
   SFX.deny();selUpdate(true);return}
  if(a){selectProv(a.at);return}
  if(pid>=0){selectProv(pid);G.dipN=P[pid].owner!==G.me?P[pid].owner:G.dipN;SFX.click()}else clearSel()}
+function ptrDown(id,x,y){ptr.set(id,{x,y,sx:x,sy:y,t:performance.now(),mv:0});camT=null;if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:hyp(a.x-b.x,a.y-b.y),s:cam.s}}}
+function ptrMove(id,x,y){const p=ptr.get(id);if(!p)return;const dx=x-p.x,dy=y-p.y;p.mv+=Math.abs(dx)+Math.abs(dy);p.x=x;p.y=y;
+ if(ptr.size===2&&pinch){const[a,b]=[...ptr.values()];zoomAt((a.x+b.x)/2,(a.y+b.y)/2,pinch.s*hyp(a.x-b.x,a.y-b.y)/Math.max(1,pinch.d));return}
+ if(ptr.size===1&&p.mv>8){cam.x-=dx/cam.s;cam.y-=dy/cam.s;clampCam()}}
+function ptrUp(id,x,y,isEnd){const p=ptr.get(id);if(!p)return;ptr.delete(id);if(ptr.size<2)pinch=null;if(isEnd&&p.mv<12&&performance.now()-p.t<600&&ptr.size===0)onTap(x,y)}
 const cvEl=$('#cv');
-cvEl.addEventListener('pointerdown',e=>{ac();cvEl.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),mv:0});camT=null;
- if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:hyp(a.x-b.x,a.y-b.y),s:cam.s}}});
-cvEl.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.mv+=Math.abs(dx)+Math.abs(dy);p.x=e.clientX;p.y=e.clientY;
- if(ptr.size===2&&pinch){const[a,b]=[...ptr.values()];zoomAt((a.x+b.x)/2,(a.y+b.y)/2,pinch.s*hyp(a.x-b.x,a.y-b.y)/pinch.d);return}
- if(ptr.size===1&&p.mv>8){cam.x-=dx/cam.s;cam.y-=dy/cam.s;clampCam()}});
-function up(e){const p=ptr.get(e.pointerId);if(!p)return;ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;if(e.type==='pointerup'&&p.mv<12&&performance.now()-p.t<600&&ptr.size===0)onTap(e.clientX,e.clientY)}
-cvEl.addEventListener('pointerup',up);cvEl.addEventListener('pointercancel',up);
+cvEl.addEventListener('touchstart',e=>{ac();e.preventDefault();for(const t of e.changedTouches)ptrDown(t.identifier,t.clientX,t.clientY)},{passive:false});
+cvEl.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)ptrMove(t.identifier,t.clientX,t.clientY)},{passive:false});
+cvEl.addEventListener('touchend',e=>{for(const t of e.changedTouches)ptrUp(t.identifier,t.clientX,t.clientY,true)},{passive:false});
+cvEl.addEventListener('touchcancel',e=>{for(const t of e.changedTouches)ptrUp(t.identifier,t.clientX,t.clientY,false)},{passive:false});
+cvEl.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;ac();cvEl.setPointerCapture(e.pointerId);ptrDown(e.pointerId,e.clientX,e.clientY)});
+cvEl.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;ptrMove(e.pointerId,e.clientX,e.clientY)});
+function upPtr(e){if(e.pointerType==='touch')return;ptrUp(e.pointerId,e.clientX,e.clientY,e.type==='pointerup')}
+cvEl.addEventListener('pointerup',upPtr);cvEl.addEventListener('pointercancel',upPtr);
 cvEl.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,cam.s*Math.exp(-e.deltaY*.0015))},{passive:false});
 cvEl.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-m],[data-sp]');if(!t){if(e.target.dataset&&e.target.dataset.bg&&M){closeModal()}return}ac();
@@ -757,28 +908,27 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-m
  const a=t.dataset.a;if(a==='play'){startGame(pickId);return}if(a==='list'){openPickList();return}
  if(!G)return;act(a,t.dataset.v,t)});
 function openPickList(){G.mpause=true;M={id:'pickl',tab:null};renderModal()}
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.s&&G){const n=NA[G.me];n[t.dataset.s]=+t.value;const sv=$('#sv-'+t.dataset.s);if(sv)sv.textContent=t.value+t.dataset.u;econ(n);const bt=$('#bud-top'),bs=$('#bud-sum');if(bt)bt.innerHTML=budgetTop();if(bs)bs.innerHTML=budgetSum()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.s&&G){const n=NA[G.me];n[t.dataset.s]=+t.value;const sv=$('#sv-'+t.dataset.s);if(sv)sv.textContent=t.value+t.dataset.u;econ(n);const fx=$('#fx-'+t.dataset.s);if(t.dataset.s==='tax'&&fx)fx.textContent=taxFx(n);if(t.dataset.s==='def'&&fx)fx.textContent=defFx(n);const bt=$('#bud-top'),bs=$('#bud-sum');if(bt)bt.innerHTML=budgetTop();if(bs)bs.innerHTML=budgetSum();const box=t.closest('.mb');const top=box&&box.querySelector('.grid4');if(top)top.outerHTML=budgetTop()}});
 document.addEventListener('keydown',e=>{if(!G)return;if(e.key==='Escape'&&M){closeModal();return}if(G.phase!=='play'||M)return;if(e.key===' '){G.paused=!G.paused;e.preventDefault()}else if('1234'.includes(e.key)&&e.key){G.paused=false;G.spi=+e.key;G.speed=[0,1,2,4,8][G.spi]}else if(e.key==='Escape')clearSel()});
 // ---------- loop ----------
 let last=performance.now(),lastDraw=0,lastHud=0,acc=0;
 function afterDay(){if(G.pdirty&&G.pdirty.size){paintProvs(G.pdirty);G.pdirty=new Set()}if(G.fdirty){paintFront();G.fdirty=false}if(G.labelsDirty){updateLabels();G.labelsDirty=false}checkEvents()}
 function stepDay(){moveArmies(.5);dayTick();moveArmies(.5);afterDay()}
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- if(G&&G.phase==='play'&&!G.paused&&!G.mpause&&!G.over){const dd=dt*G.speed;moveArmies(dd);acc+=dd;let g=0;while(acc>=1&&g++<3){acc-=1;dayTick();afterDay()}}
+ if(G&&G.phase==='play'&&!G.paused&&!G.mpause&&!G.over){const dd=dt*G.speed;moveArmies(dd);acc+=dd;G.tod=acc%1;let g=0;while(acc>=1&&g++<3){acc-=1;G.tod=acc%1;dayTick();afterDay()}}
  if(camT){const k=1-Math.pow(.002,dt);cam.x+=(camT.x-cam.x)*k;cam.y+=(camT.y-cam.y)*k;cam.s+=(camT.s-cam.s)*k;if(Math.abs(cam.x-camT.x)<.5&&Math.abs(cam.s-camT.s)<.002)camT=null}
  if(now-lastDraw>30){lastDraw=now;render(now)}
- if(G&&G.phase==='play'&&now-lastHud>300){lastHud=now;hudUpdate();selUpdate(false);if(M&&M.id==='eco'&&M.tab==='bud'&&false)renderModal()}
+ if(G&&G.phase==='play'&&now-lastHud>300){lastHud=now;hudUpdate();selUpdate(false)}
  requestAnimationFrame(frame)}
 function showEnd(win){const nm=NA[G.me];G.mpause=true;M={id:'ev',tab:null,ev:{title:win?'Victory!':'Your nation has fallen',html:`<div class="card">${win?`${nm.name} now controls ${Math.round(P.filter(p=>p.owner===G.me).length/P.length*100)}% of the world. You can keep playing.`:`${nm.name} has been wiped off the map.`}</div>`,btns:win?[['cont','Keep playing','or'],['new','New game']]:[['new','Choose another nation','or']],e:{type:'end',win}}};renderModal();win?SFX.peace():SFX.deny()}
-const _evb=evButton;evButton=function(v){if(M.ev.e.type==='end'){closeModal(true);M=null;ovs.innerHTML='';G.mpause=false;if(v==='new'){toPick()}return}_evb(v)};
+const _evb=evButton;evButton=function(v){if(M.ev&&M.ev.e&&M.ev.e.type==='end'){closeModal(true);M=null;ovs.innerHTML='';G.mpause=false;if(v==='new'){toPick()}return}_evb(v)};
 async function boot(){resize();addEventListener('resize',()=>{resize();if(G&&G.phase==='pick')worldFit()});
  await tick();await buildWorld();initColors();
- const t0=performance.now();
  newGame(-1,{quiet:true,seed:5});G.phase='pick';G.paused=true;worldFit();paintAll();paintFront();
  $('#load').classList.add('hide');
- if(Q.has('nation')){const id=BYN[Q.get('nation')];startGame(id,{seed:+(Q.get('seed')||3)})}else{toPick()}
+ if(Q.has('nation')){const id=BYN[Q.get('nation')];if(id!=null)startGame(id,{seed:+(Q.get('seed')||3)});else toPick()}else{toPick()}
  requestAnimationFrame(frame)}
-window.__GC={aiThink,aiArmies,get G(){return G},get P(){return P},get NA(){return NA},CO,N,cam,get M(){return M},stepDay,startGame,toPick,openModal,closeModal,focusNation,camTo,onTap,provAt,w2s,act,econ,declareWar,makePeace,spawn,orderMove,BYN,render,hits,selectProv,selectArmies,armyStr,warOf,renderModal,ALS,dayTick,paintAll,get GW(){return GW},get GH(){return GH},pickNation,worldFit,uiPad};
+window.__GC={aiThink,aiArmies,get G(){return G},get P(){return P},get NA(){return NA},CO,N,cam,get M(){return M},stepDay,startGame,toPick,openModal,closeModal,focusNation,camTo,onTap,provAt,w2s,act,econ,declareWar,makePeace,spawn,orderMove,BYN,render,hits,selectProv,selectArmies,armyStr,warOf,renderModal,ALS,dayTick,paintAll,get GW(){return GW},get GH(){return GH},pickNation,worldFit,uiPad,zoomAt,clampCam,frontInfo,powerOf,powerRank};
 boot();
 })();
 
