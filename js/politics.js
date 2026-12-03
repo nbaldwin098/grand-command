@@ -97,7 +97,7 @@ export function initPolitics(n) {
   parts.sort((a, b) => b.share - a.share);
   n.parl = { seats, parties: parts, banned: false };
   seatParl(n);
-  n.nextElection = 400 + Math.floor(hash(n.name + 'el') * 1000);
+  n.nextElection = 300 + Math.floor(hash(n.name + 'el') * 200);
   n.factions = {};
   for (const f of FACTIONS) n.factions[f.k] = { app: 45 + hash(n.name + f.k) * 25, boost: 0 };
   n.cabinet = {};
@@ -147,24 +147,59 @@ export function recalcPolitics(n) {
 
 // ---- votes ----
 export const needsVote = (n) => n.gov === 'dem' && !n.emergency;
-export function voteChance(n, size) {
+
+// Which factions care about each budget line, and which way they like it to move.
+const CARE = {
+  tax:  [['ind', -1, 'Industry'], ['frm', -1, 'Farmers']],
+  intr: [['ind', -1, 'Industry'], ['frm', 1, 'Farmers']],
+  def:  [['mil', 1, 'Military']],
+  edu:  [['int', 1, 'Intellectuals']],
+  soc:  [['wrk', 1, 'Workers']],
+  emp:  [['wrk', 1, 'Workers']],
+  infra:[['frm', 1, 'Farmers']],
+};
+const NAMES = { tax: 'tax', intr: 'interest rate', def: 'defence', edu: 'education', soc: 'social security', emp: 'employment', infra: 'infrastructure' };
+
+export function voteOn(n, k, val) {
+  const cur = n.tgt && n.tgt[k] != null ? n.tgt[k] : n[k];
+  const d = val - cur;
+  const care = CARE[k] || [];
+  let yes = 0, no = 0;
+  const rows = [];
+  for (const [fk, dir, name] of care) {
+    const app = (n.factions[fk] && n.factions[fk].app) || 50;
+    const likes = dir * d > 0;
+    const power = (FACTIONS.find((f) => f.k === fk) || { power: 20 }).power;
+    if (likes) { yes += app * power; no += (100 - app) * power; }
+    else { no += app * power; yes += (100 - app) * power; }
+    rows.push({ name, app: Math.round(app), likes, power });
+  }
+  const pass = !rows.length ? true : yes > no;
+  rows.sort((a, b) => b.power - a.power);
+  const star = pass ? (rows.find((r) => r.likes) || rows[0]) : (rows.find((r) => !r.likes) || rows[0]);
+  const reason = star
+    ? (pass ? `Passed: ${star.name} ${star.app}% approve` : `Failed: ${star.name} ${star.app}% oppose`)
+    : (pass ? 'Passed.' : 'Failed.');
+  const yesPct = rows.length ? Math.round(yes / (yes + no) * 100) : 100;
+  return { pass, reason, yes: yesPct, rows };
+}
+export function voteChance(n, size, k, val) {
+  if (k != null && val != null) return voteOn(n, k, val).yes;
   const g = n.parl.govShare * 100;
   const facs = Object.values(n.factions).reduce((a, f) => a + f.app, 0) / FACTIONS.length;
-  return clamp(g + (facs - 50) * 0.3 - size * 1.2 - n.unrest * 0.15, 5, 95);
+  return clamp(g + (facs - 50) * 0.3 - (size || 0) * 1.2 - n.unrest * 0.15, 5, 95);
 }
 export function proposeBudget(n, k, val) {
-  const b = baseOf(n, k), size = Math.abs(val - n[k]);
-  S.G.votes = S.G.votes || [];
-  S.G.votes = S.G.votes.filter((v) => !(v.o === n.id && v.k === k));
-  S.G.votes.push({ o: n.id, k, val, day: S.G.day + 7, yes: voteChance(n, size), b });
+  const v = voteOn(n, k, val);
+  if (v.pass) setTarget(n, k, val);
+  return v;
 }
+
 
 // ---- actions (Politics > Actions) ----
 const taxDays = (n, d) => n.incD * d;
 export const ACTIONS = [
-  { id: 'snap', name: 'Call a snap election', good: 'Election in three weeks: cash in while your coalition is popular', bad: 'Your coalition may lose', pp: 40, dem: true,
-    run(n) { n.nextElection = S.G.day + 21; } },
-  { id: 'post', name: 'Postpone the elections', good: 'Next election two years later', bad: 'Freedom score -0.6, people get angrier', pp: 60, dem: true,
+  { id: 'post', name: 'Postpone the power check', good: 'Next scheduled takeover check two years later', bad: 'Freedom score -0.6, people get angrier', pp: 60,
     run(n) { n.nextElection += 730; n.free = Math.max(0, n.free - 6); n.angry += 4; } },
   { id: 'ban', name: 'Ban extremist parties', good: 'Fascist, communist, anarchist and monarchist parties are dissolved; movements weakened for two years', bad: 'Freedom score -0.8, people get angrier', pp: 70,
     run(n) { for (const k of ['com', 'fas', 'ana', 'mon']) if (k !== n.gov) n.ideoSup[k] = Math.max(0, n.ideoSup[k] * 0.4); n.free = Math.max(0, n.free - 8); n.angry += 5; } },
@@ -221,21 +256,27 @@ export function supportParty(n, i, sign) {
   return null;
 }
 
-export function runElection(n) {
-  const pr = n.parl;
-  pr.parties.forEach((p) => { p.share = Math.max(0.5, p.share * (0.85 + S.R() * 0.3)); });
-  const tot = pr.parties.reduce((a, x) => a + x.share, 0);
-  pr.parties.forEach((x) => { x.share = x.share / tot * 100; x.base = x.share; });
-  pr.parties.sort((a, b) => b.share - a.share);
-  seatParl(n);
-  n.nextElection = S.G.day + 1460;
-  // A rising ideology can win an election outright.
-  for (const k of IDEO_ORDER) if (k !== 'dem' && n.ideoSup[k] >= 40 && n.ideoProm[k]) {
-    n.gov = k; recalcPolitics(n);
-    return `${IDEOS[k].name} won the election. ${n.name} has a new kind of government.`;
-  }
-  return `Election: ${pr.lead.name} ${Math.round(pr.lead.share)}% · ${pr.lead.seatsN} seats. Government holds ${Math.round(pr.govShare * 100)}% of seats.`;
+export function strongestIdeo(n) {
+  return IDEO_ORDER.slice().sort((a, b) => (n.ideoSup[b] || 0) - (n.ideoSup[a] || 0))[0];
 }
+export function callElection(n, k) {
+  k = k || strongestIdeo(n);
+  if (k === n.gov) return 'Already in power.';
+  if ((n.ideoSup[k] || 0) <= (n.ideoSup[n.gov] || 0)) return 'That faction is not the strongest.';
+  n.gov = k; recalcPolitics(n);
+  n.nextElection = S.G.day + 365;
+  return null;
+}
+// Scheduled check: current faction holds, or a stronger rival takes over.
+export function resolvePowerCheck(n) {
+  n.nextElection = S.G.day + 365;
+  const k = strongestIdeo(n);
+  if (k === n.gov) return { kind: 'hold', msg: `${IDEOS[n.gov].name} remains the strongest faction in ${n.name}.` };
+  if (n.id === S.G.me) return { kind: 'takeover', k, msg: `${IDEOS[k].name} has taken over ${n.name}.` };
+  n.gov = k; recalcPolitics(n);
+  return { kind: 'ai', k, msg: `${IDEOS[k].name} has taken power in ${n.name}.` };
+}
+export function runElection(n) { return resolvePowerCheck(n).msg; }
 
 // ---- ideologies ----
 export function promoteIdeo(n, k, sign) {
@@ -308,13 +349,22 @@ export function tickPolitics(n) {
   }
   n.facUnrest = fu;
   n.angry = (n.angry || 0) * 0.997;
-  // Ideology support drifts back slowly unless promoted.
-  for (const k of IDEO_ORDER) if (k !== n.gov && !n.ideoProm[k]) n.ideoSup[k] = Math.max(0, n.ideoSup[k] - 0.01);
-  // Polls settle back
+  // Ideology support drifts. Unrest and war can grow rivals even if you never promote them.
+  const atWarN = atWar;
+  for (const k of IDEO_ORDER) {
+    if (k !== n.gov && !n.ideoProm[k]) n.ideoSup[k] = Math.max(0, n.ideoSup[k] - 0.01);
+  }
+  if (n.unrest > 70) n.ideoSup.ana = Math.min(90, (n.ideoSup.ana || 0) + 0.05 + (n.unrest > 90 ? 0.07 : 0));
+  if (atWarN) n.ideoSup.fas = Math.min(90, (n.ideoSup.fas || 0) + 0.02);
+  // Polls settle back (parliament flavour only — they no longer change the government).
   if (n.parl) for (const p of n.parl.parties) p.share += (p.base - p.share) * 0.004;
-  // Elections
   let msg = null;
-  if (n.gov === 'dem' && !n.emergency && G.day >= n.nextElection) msg = runElection(n);
+  if (!n.emergency && G.day >= n.nextElection) {
+    const r = resolvePowerCheck(n);
+    msg = r.msg;
+    if (r.kind === 'takeover') S.onTakeover && S.onTakeover(n, r.k);
+    else if (r.kind === 'ai') S.onNews && S.onNews(r.msg);
+  }
   // Demands
   if (n.demand) {
     n.demand.days--;

@@ -2,7 +2,7 @@
 import { S } from '../../state.js';
 import { fmtM, SFX } from '../../util.js';
 import { BUDGET, BUILD_DAYS, econ, eqFor, costsFor, taxF, baseOf, setTarget, fullDay, debtRatio, creditRating, debtUnrest } from '../../economy.js';
-import { needsVote, voteChance, proposeBudget } from '../../politics.js';
+import { needsVote, voteChance, proposeBudget, voteOn } from '../../politics.js';
 import { dateStr } from '../../sim.js';
 import { me, flag, btn, card, spend } from '../widgets.js';
 import { toast } from '../hud.js';
@@ -58,9 +58,11 @@ function slider(n, b) {
   const size = Math.abs(v - n.tgt[b.k]);
   let extra = '';
   if (building) extra += `<div class="bu">Building up: ${fmtV(n, b, n[b.k]).split(' ·')[0]} → ${fmtV(n, b, n.tgt[b.k]).split(' ·')[0]} · fully built up on ${dateStr(fullDay(n, b.k))}</div>`;
-  if (vote) extra += `<div class="bu warn">Parliament votes on ${dateStr(vote.day)} · about ${Math.round(vote.yes)}% yes</div>`;
-  if (draft) extra += `<div class="confirm sm">This change is bigger than ±${b.free}${b.kind === 'pts' ? ' pts' : '%'}, so parliament has to approve it. Expected support: <b>${Math.round(voteChance(n, size))}%</b>.
+  if (draft) {
+    const ev = voteOn(n, b.k, S.M.draft[b.k]);
+    extra += `<div class="confirm sm">This change is bigger than ±${b.free}${b.kind === 'pts' ? ' pts' : '%'}, so parliament has to approve it. <b>${ev.reason}</b>
       <div class="btns" style="margin-top:6px">${btn('Propose to parliament', 'propose', b.k, 'or')}${btn('Cancel', 'undraft', b.k, 'ghost')}</div></div>`;
+  }
   return `<div class="sl" id="sl-${b.k}"><div class="t"><span>${b.name}</span><span id="sv-${b.k}">${fmtV(n, b, v)}</span></div>
     <div class="trkw"><div id="tk-${b.k}">${track(n, b, v)}</div><input type="range" min="${lo}" max="${hi}" step="${b.kind === 'pts' ? 0.5 : 5}" value="${v}" data-s="${b.k}"></div>
     <div class="fx" id="fx-${b.k}">${effects(n, b, v)}</div>${extra}</div>`;
@@ -117,7 +119,7 @@ export function sliderCommit(k, v) {
 }
 
 export const ecoActs = {
-  propose(v) { const n = me(); proposeBudget(n, v, S.M.draft[v]); delete S.M.draft[v]; toast('Sent to parliament. The vote is in 7 days.'); SFX.ok(); },
+  propose(v) { const n = me(); const r = proposeBudget(n, v, S.M.draft[v]); delete S.M.draft[v]; toast(r.reason, r.pass); r.pass ? SFX.ok() : SFX.deny(); },
   undraft(v) { if (S.M.draft) delete S.M.draft[v]; },
   unsan(v) { S.SAN[S.G.me * S.N + +v] = 0; },
   buyrp() { const n = me(), buy = Math.max(40, n.daily * 0.15); n.treasury -= buy; n.rp += 20; SFX.buy(); },

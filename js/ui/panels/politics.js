@@ -4,7 +4,7 @@ import { fmtM, SFX } from '../../util.js';
 import { econ, unrestBand, ppRate } from '../../economy.js';
 import {
   IDEOS, IDEO_ORDER, FACTIONS, POSTS, ACTIONS, DECISIONS, actionCost, actionBlock, runAction,
-  supportParty, promoteIdeo, seizeIdeo, meetFaction, giveIn, appoint, govLean,
+  supportParty, promoteIdeo, meetFaction, giveIn, appoint, govLean, strongestIdeo, callElection,
 } from '../../politics.js';
 import { dateStr } from '../../sim.js';
 import { me, card, sect, btn, ppBtn, bar, pm } from '../widgets.js';
@@ -72,27 +72,34 @@ function parliament() {
   if (n.emergency) return card('You rule by decree under emergency powers. Parliament is suspended.');
   const pr = n.parl;
   const hemi = pr.parties.map((p) => `<i style="width:${p.share}%;background:${p.col}"></i>`).join('');
-  return `${card(`<div class="hemi">${hemi}</div><div class="row0 sm" style="margin-top:6px"><span>${pr.seats} seats · government holds <b class="${pr.govShare > 0.5 ? 'pos' : 'neg'}">${Math.round(pr.govShare * 100)}%</b></span><span class="dim">Next election ${dateStr(n.nextElection)}</span></div>`, 'PARLIAMENT')}
+  return `${card(`<div class="hemi">${hemi}</div><div class="row0 sm" style="margin-top:6px"><span>${pr.seats} seats · government holds <b class="${pr.govShare > 0.5 ? 'pos' : 'neg'}">${Math.round(pr.govShare * 100)}%</b></span><span class="dim">Next power check ${dateStr(n.nextElection)}</span></div>`, 'PARLIAMENT')}
     ${pr.parties.map((p, i) => `<div class="arow"><span class="pdot" style="background:${p.col}"></span><div style="flex:1;min-width:0"><b>${p.name}</b> <span class="dim sm">${p.lean}</span>${p.gov ? ' <span class="tag gtag">GOVERNMENT</span>' : ''}<div class="sm">${p.share.toFixed(1)}% · ${p.seatsN} seats</div></div>
       <div class="btns">${ppBtn('Support', 30, 'psup', i)}${ppBtn('Smear', 40, 'psmear', i, 'rb')}</div></div>`).join('')}`;
 }
 
 function ideologies() {
   const n = me();
-  const rows = IDEO_ORDER.map((k) => { const I = IDEOS[k], v = Math.round(n.ideoSup[k] || 0); return `<div class="arow" data-a="ideo" data-v="${k}"><span class="iic" style="background:${I.col}"></span><div style="flex:1"><div class="row0"><b>${I.name}</b>${k === n.gov ? '<span class="tag gtag">IN POWER</span>' : ''}<b>${v}%</b></div>${bar(v, I.col)}</div></div>`; }).join('');
-  const k = S.M.ideo && S.M.ideo !== n.gov ? S.M.ideo : IDEO_ORDER.find((x) => x !== n.gov);
+  const top = strongestIdeo(n);
+  const rows = IDEO_ORDER.map((k) => {
+    const I = IDEOS[k], v = Math.round(n.ideoSup[k] || 0);
+    const on = (S.M.ideo || n.gov) === k;
+    return `<div class="arow ${on ? 'on' : ''}" data-a="ideo" data-v="${k}"><span class="iic" style="background:${I.col}"></span><div style="flex:1"><div class="row0"><b>${I.name}</b>${k === n.gov ? '<span class="tag gtag">IN POWER</span>' : k === top ? '<span class="tag">STRONGEST</span>' : ''}<b>${v}%</b></div>${bar(v, I.col)}</div>
+      <div class="btns">${btn('Promote · 35 PP', 'promote', k, 'gb')}</div></div>`;
+  }).join('');
+  const k = S.M.ideo || n.gov;
   const I = IDEOS[k], v = Math.round(n.ideoSup[k] || 0);
-  const step2 = n.gov === 'dem' && !n.emergency
-    ? `<div class="step"><span class="sn">2</span><div><b>Win an election</b><div class="sm dim">With 40% support and a promoted party, ${I.name.toLowerCase()} wins the next election (${dateStr(n.nextElection)}). Or seize power outright.</div><div class="btns">${ppBtn('Snap election in 3 weeks', 40, 'pact', 'snap')}${ppBtn('Seize power', 100, 'seize', k, 'rb')}</div></div></div>`
-    : `<div class="step"><span class="sn">2</span><div><b>Seize power</b><div class="sm dim">Change the regime. Unrest +10.</div><div class="btns">${ppBtn('Seize power', 100, 'seize', k, 'rb')}</div></div></div>`;
-  return `${sect('WHO THE PEOPLE BACK')}${rows}
-    ${card(`<div class="row0"><b style="font-size:17px;color:${I.col}">PATH TO ${I.name.toUpperCase()}</b><b>${v}%</b></div><div class="sm dim" style="margin:4px 0 8px">${I.desc}</div>${pm(I.str, I.weak)}
-      <div class="step"><span class="sn ${v >= 40 ? 'ok' : ''}">1</span><div><b>Win 40% support</b><div class="sm dim">${v}% now${v < 40 ? `, ${40 - v}% to go` : ' — done'}. Promote it, or suppress its rivals.</div><div class="btns">${ppBtn('Promote', 35, 'promote', k)}${ppBtn('Suppress', 35, 'suppress', k, 'rb')}</div></div></div>${step2}`)}`;
+  const canCall = k !== n.gov && v > (n.ideoSup[n.gov] || 0);
+  return `${sect('WHO THE PEOPLE BACK')}
+    <div class="sm dim" style="margin:0 0 8px">Promote any faction, including ones that are not yours. Promoting does not change the government. You stay ${IDEOS[n.gov].name} as long as it is strongest. Call an election only when your chosen faction is strongest to switch without losing the country. If a rival is strongest at the next check (${dateStr(n.nextElection)}), they take over and you lose this country.</div>
+    ${rows}
+    ${card(`<div class="row0"><b style="font-size:17px;color:${I.col}">${I.name}</b><b>${v}%</b></div><div class="sm dim" style="margin:4px 0 8px">${I.desc}</div>${pm(I.str, I.weak)}
+      <div class="btns">${btn('Promote · 35 PP', 'promote', k, 'gb')}${btn('Suppress rivals · 35 PP', 'suppress', k, 'rb')}
+        ${btn(canCall ? `Call election · switch to ${I.name}` : (k === n.gov ? 'Already in power' : 'Call election (need this faction strongest)'), 'callelec', k, canCall ? 'or' : 'ghost', !canCall)}</div>`)}`;
 }
 
 export const POL = {
   title: 'Politics', tabs: [['ov', 'Overview'], ['act', 'Actions'], ['cab', 'Cabinet'], ['fac', 'Factions'], ['parl', 'Parliament'], ['ideo', 'Ideologies']],
-  help: 'Unrest, factions, cabinet, parliament and ideology live here. Spend political power (PP) on actions. Keep factions happy and meet demands to stay stable.',
+  help: 'Unrest, factions, cabinet, parliament and ideology live here. Spend political power (PP) on actions. Promote any faction with PP. Government only changes if you call an election or a rival takes over.',
   body() { const t = S.M.tab; return t === 'act' ? actions() : t === 'cab' ? cabinet() : t === 'fac' ? factions() : t === 'parl' ? parliament() : t === 'ideo' ? ideologies() : overview(); },
 };
 
@@ -107,5 +114,5 @@ export const polActs = {
   ideo(v) { S.M.ideo = v; },
   promote(v) { res(promoteIdeo(me(), v, 1)); },
   suppress(v) { res(promoteIdeo(me(), v, -1)); },
-  seize(v) { res(seizeIdeo(me(), v), `${IDEOS[v].name} now rules.`); },
+  callelec(v) { const n = me(), r = callElection(n, v); if (r) res(r); else res(null, `${IDEOS[v].name} now rules. You keep the country.`); },
 };

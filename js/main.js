@@ -16,11 +16,16 @@ import {
 } from './render.js';
 import { news, hudUpdate, toast } from './ui/hud.js';
 import { formAlliance as fa } from './diplomacy.js';
-import { openModal, closeModal, renderModal, showEnd, showNukeEnd, checkEvents, selUpdate, actAll, selectProv, selectArmies } from './ui/modals.js';
-import { bindInput, startGame, toPick, pickNation, onTap, provAt, wireUi } from './ui/input.js';
+import { openModal, closeModal, renderModal, showEnd, showWorldAsk, showTakeover, showNukeEnd, checkEvents, selUpdate, actAll, selectProv, selectArmies } from './ui/modals.js';
+import { bindInput, startGame, toPick, pickNation, takeCountry, onTap, provAt, wireUi } from './ui/input.js';
+import { callElection, strongestIdeo } from './politics.js';
+import { splitOff } from './rebels.js';
+import { tryGift } from './aid.js';
 
 S.onNews = news;
 S.onEnd = showEnd;
+S.onWorldAsk = showWorldAsk;
+S.onTakeover = showTakeover;
 S.onToast = (h, good) => toast(h, good);
 S.onNuke = (by, t) => { closeModal(true); showNukeEnd(by, t); };
 S.onWarHook = (a, b, why) => declareWar(a, b, false, null, { reason: why });
@@ -110,6 +115,7 @@ window.__GC = {
   get fps() { return window.__gcLastMs; },
   stopCam() { S.camT = null; },
   setCam(x, y, s) { S.cam.x = x; S.cam.y = y; if (s != null) S.cam.s = s; S.camT = null; clampCam(); },
+  callElection, strongestIdeo, splitOff, tryGift, takeCountry,
 };
 
 boot().catch((err) => {

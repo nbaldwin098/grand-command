@@ -196,6 +196,16 @@ export function toPick() {
   pickNation(italy != null ? italy : 0, false);
 }
 
+export function takeCountry(id) {
+  const G = S.G;
+  if (!G || !S.NA[id] || !S.NA[id].alive || (G.banned || []).includes(id)) return;
+  if (S.NA[G.me]) S.NA[G.me].ai = true;
+  G.me = id; S.NA[id].ai = false; G.repick = false; G.mpause = false; G.sel = null; G.selA = null;
+  paintAll(); paintFront(); updateLabels();
+  hudHide(false); buildNav(); buildBar(); hudUpdate();
+  focusNation(id, 0.6);
+}
+
 export function startGame(id, opts) {
   setTimeout(barH, 60);
   newGame(id, opts || {});
@@ -204,7 +214,8 @@ export function startGame(id, opts) {
   G.selA = null; G.sel = null; G.selShip = null; S.hl = null;
   paintAll(); paintFront(); updateLabels();
   hudHide(false); buildNav(); buildBar(); hudUpdate(); checkEvents();
-  focusNation(id, 0.55);
+  focusNation(id, 0.6);
+  setTimeout(() => { barH(); if (S.G && S.G.phase === 'play') focusNation(id, 0.6); }, 240);
   SFX.ok();
   if (ZERO) setTimeout(() => toast('You start with nothing but land. Raise taxes in Economy, then recruit your first division in Military.', true), 800);
 }
@@ -219,13 +230,14 @@ export function continueGame() {
   G.selA = null; G.sel = null; G.selShip = null; G.mode = null; S.hl = null; S.M = null;
   paintAll(); paintFront(); updateLabels();
   hudHide(false); buildNav(); buildBar(); hudUpdate(); checkEvents();
-  focusNation(d.me, 0.55);
+  focusNation(d.me, 0.6);
+  setTimeout(() => { barH(); if (S.G && S.G.phase === 'play') focusNation(d.me, 0.6); }, 240);
   SFX.ok();
   return true;
 }
 
 export function wireUi() {
-  S.ui = { toPick, pickNation, startGame, openModal, closeModal, continueGame };
+  S.ui = { toPick, pickNation, startGame, takeCountry, openModal, closeModal, continueGame };
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
   window.addEventListener('pagehide', () => saveGame());
 }

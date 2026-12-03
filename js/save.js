@@ -1,9 +1,10 @@
 // Save / load the whole game to localStorage, plus the local leaderboard.
 import { S } from './state.js';
 import { dateStr } from './sim.js';
+import { initDev } from './build.js';
 
 import { PFX } from './config.js';
-const KEY = PFX + '_save_v5', LB = PFX + '_lb_v5';
+const KEY = PFX + '_save_v6', LB = PFX + '_lb_v6';
 const enc = (k, v) => (v instanceof Set ? { __s: [...v] } : ArrayBuffer.isView(v) ? Array.from(v) : v);
 const dec = (k, v) => (v && typeof v === 'object' && v.__s ? new Set(v.__s) : v);
 
@@ -16,8 +17,8 @@ export function saveGame() {
   const g = { ...G, selA: null, sel: null, selShip: null, mode: null, pdirty: null, pending: [], flash: [] };
   const NA = S.NA.map((n) => { const o = {}; for (const k in n) if (k[0] !== '_') o[k] = n[k]; return o; });
   const data = {
-    v: 5, me: G.me, G: g, NA,
-    P: S.P.map((p) => [p.owner, p.ctrl, p.occ, p.prog, p.progBy, p.fall, p.ruin || 0]),
+    v: 6, me: G.me, G: g, NA,
+    P: S.P.map((p) => [p.owner, p.ctrl, p.occ, p.prog, p.progBy, p.fall, p.ruin || 0, p.dev || 0, p.fort || 0, p.coastDef || 0, p.mslDef || 0, p.unrest || 0]),
     ATW: S.ATW, NAP: S.NAP, TRD: S.TRD, SAN: S.SAN, OP: S.OP,
     ALS: S.ALS.map((a) => ({ name: a.name, members: [...a.members] })),
   };
@@ -29,13 +30,15 @@ export function saveGame() {
   } catch (e) { return false; }
 }
 export function readSave() {
-  try { return JSON.parse(localStorage.getItem(KEY), dec); } catch (e) { return null; }
+  try { const d = JSON.parse(localStorage.getItem(KEY), dec); return d && d.v === 6 ? d : null; } catch (e) { return null; }
 }
 // Apply a save on top of a fresh newGame(me) so canvases and lookups already exist.
 export function applySave(d) {
+  if (!d || d.v !== 6) return false;
   Object.assign(S.G, d.G);
   d.NA.forEach((o, i) => { if (S.NA[i]) Object.assign(S.NA[i], o); });
-  d.P.forEach((a, i) => { const p = S.P[i]; if (!p) return; [p.owner, p.ctrl, p.occ, p.prog, p.progBy, p.fall, p.ruin] = a; });
+  d.P.forEach((a, i) => { const p = S.P[i]; if (!p) return; [p.owner, p.ctrl, p.occ, p.prog, p.progBy, p.fall, p.ruin] = a; p.dev = a[7] || 0; p.fort = a[8] || 0; p.coastDef = a[9] || 0; p.mslDef = a[10] || 0; p.unrest = a[11] || 0; });
+  if (!d.P.some((a) => a[7] != null)) initDev();
   for (const k of ['ATW', 'NAP', 'TRD', 'SAN', 'OP']) if (d[k] && S[k]) S[k].set(d[k]);
   S.ALS = d.ALS.map((a) => ({ name: a.name, members: new Set(a.members) }));
 }

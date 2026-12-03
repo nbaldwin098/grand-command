@@ -1,3 +1,4 @@
+import { devBonus } from './build.js';
 import { ZERO, Z } from './config.js';
 // Budget, build-up, growth, unrest and manpower.
 import { S } from './state.js';
@@ -123,7 +124,7 @@ export function econ(n) {
   const pm = n.pmod || {};
   let inc = 0, own = 0, occupiedLoss = 0, total = 0;
   for (const p of P) {
-    if (p.owner === n.id) { own++; total += p.val; if (p.ctrl === n.id) inc += p.val * (p.ruin > 0 ? 0.6 : 1); else occupiedLoss += p.val; }
+    if (p.owner === n.id) { own++; total += p.val; if (p.ctrl === n.id) inc += p.val * (1 + devBonus(p)) * (p.ruin > 0 ? 0.6 : 1) * (1 - Math.min(0.45, (p.unrest || 0) * 0.005)); else occupiedLoss += p.val; }
     else if (p.ctrl === n.id) inc += p.val * 0.3;
   }
   let san = 0;

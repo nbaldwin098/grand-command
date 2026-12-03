@@ -110,6 +110,7 @@ export function moveShips(dd) {
     if (s.p >= 1) {
       s.at = nxt; s.p = 0; s.path.shift();
       if (!canShipEnter(s.o, nxt)) s.path = [];
+      if (!s.path.length && s.cargo && s.cargo.length && atWar(s.o, S.P[s.at].ctrl)) unloadShip(s);
     }
   }
 }

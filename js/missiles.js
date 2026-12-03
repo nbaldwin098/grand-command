@@ -44,9 +44,10 @@ function impact(m) {
   const G = S.G, p = S.P[m.pid];
   const foes = G.armies.filter((a) => a.at === m.pid && atWar(a.o, m.o));
   const tot = foes.reduce((s, a) => s + a.str, 0) || 1;
-  for (const a of foes) { const d = 2.5 * a.str / tot; a.str -= d; S.NA[a.o].casualties += d; }
-  for (const s of G.ships) if (s.at === m.pid && atWar(s.o, m.o)) s.hp -= 9;
-  if (atWar(m.o, p.ctrl)) p.ruin = Math.max(p.ruin || 0, 30); // damaged infrastructure: less income for a month
+  const resist = 1 - (p.mslDef || 0) * 0.15;
+  for (const a of foes) { const d = 2.5 * a.str / tot * resist; a.str -= d; S.NA[a.o].casualties += d; }
+  for (const s of G.ships) if (s.at === m.pid && atWar(s.o, m.o)) s.hp -= 9 * resist;
+  if (atWar(m.o, p.ctrl)) p.ruin = Math.max(p.ruin || 0, Math.round(30 * resist)); // damaged infrastructure: less income for a month
   S.fxList.push({ pid: m.pid, t: 0, big: 1 });
   G.armies = G.armies.filter((a) => a.str >= 0.3);
   G.ships = G.ships.filter((s) => s.hp > 0);

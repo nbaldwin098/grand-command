@@ -6,7 +6,7 @@ const DEEP = [12, 24, 52];
 const MID = [16, 34, 70];
 const SHAL = [26, 52, 98];
 const LITTORAL = [44, 82, 134];
-const FOAM = [230, 245, 255];
+const FOAM = [70, 110, 160];
 
 let waterCv, foamCv, noiseCv, baked = false;
 
@@ -93,8 +93,8 @@ export function bakeWater() {
     else if (d < 28) col = lerpC(MID, DEEP, (d - 10) / 18);
     else col = DEEP;
     wu[i] = pack(col[0], col[1], col[2], 255);
-    if (d > 0 && d < 3.2) {
-      const a = Math.round((1 - d / 3.2) * 160);
+    if (d > 0 && d < 2.4) {
+      const a = Math.round((1 - d / 2.4) * 70);
       fu[i] = pack(FOAM[0], FOAM[1], FOAM[2], a);
     }
   }
@@ -124,7 +124,7 @@ export function drawWater(c, now, ox, oy, sc) {
   }
   c.globalCompositeOperation = 'source-over';
   // Pulsing coastal foam.
-  c.globalAlpha = 0.18 + 0.1 * Math.sin(now / 700);
+  c.globalAlpha = 0.10 + 0.05 * Math.sin(now / 900);
   c.drawImage(foamCv, ox, oy, S.GW * sc, S.GH * sc);
   c.globalAlpha = 1;
   c.restore();

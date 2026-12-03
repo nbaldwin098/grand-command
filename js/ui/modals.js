@@ -9,6 +9,7 @@ import { orderWing, recallWing, buildAirBase } from '../airforce.js';
 import { fireMissile } from '../missiles.js';
 import { launchNuke } from '../nuclear.js';
 import { dateStr } from '../sim.js';
+import { IDEOS } from '../politics.js';
 import { storyView, storyPick } from '../events.js';
 import { toast, navBadges, hudUpdate } from './hud.js';
 import { makeHighlight, focusNation, camTo } from '../render.js';
@@ -20,6 +21,7 @@ import { DIP, dipActs, dipTarget } from './panels/diplomacy.js';
 import { INF, RES, infActs } from './panels/info.js';
 import { MORE, MORE_SUB, SET, moreActs } from './panels/more.js';
 import { mkActs } from './panels/market.js';
+import { provinceHTML, provActs, maybeWar, afterWarDeclared, closeBuild } from './province.js';
 
 export { dipTarget, sliderLive, sliderCommit };
 const ovs = () => $('#ovs');
@@ -27,7 +29,7 @@ const ovs = () => $('#ovs');
 const MODALS = {
   eco: ECO, pol: POL, mil: MIL, dip: DIP, res: RES, inf: INF, more: MORE, set: SET,
   ev: { title: '', body() { return (S.M.ev || {}).html || ''; } },
-  pickl: { title: 'Choose a nation', body() { return S.NA.filter((n) => n.alive).sort((a, b) => a.name.localeCompare(b.name)).map((n) => natCard(n.id)).join(''); } },
+  pickl: { title: 'Choose a nation', body() { const ban = (S.G && S.G.banned) || []; return S.NA.filter((n) => n.alive && !n.spare && !ban.includes(n.id)).sort((a, b) => a.name.localeCompare(b.name)).map((n) => natCard(n.id)).join(''); } },
 };
 
 export function openModal(id, tab, extra) {
@@ -83,14 +85,28 @@ function showEvent() {
   else if (e.type === 'ally') ev = { title: 'Alliance offer', html: `<div class="card">${nm(e.from)} invites you to form an alliance.</div>`, btns: [['yes', 'Accept', 'or'], ['no', 'Decline']], e };
   else if (e.type === 'base') ev = { title: 'Air base request', html: `<div class="card">${nm(e.from)} asks to open an air base in your country. It extends their air force's reach.</div>`, btns: [['yes', 'Allow', 'or'], ['no', 'Refuse']], e };
   else if (e.type === 'story') ev = { ...storyView(e), e };
+  else if (e.type === 'aid') ev = { title: e.title || 'An ally helps out', html: `<div class="card evtxt">${e.html}</div>`, btns: [['ok', 'OK', 'or']], e };
   if (!ev) return showEvent();
   S.M = { id: 'ev', tab: null, ev }; G.mpause = true; renderModal(); SFX.event(); checkEvents();
 }
 
-export function showEnd(win) {
+export function showEnd(win) { /* kept for older hooks; conquest uses showWorldAsk */ if (win) showWorldAsk(); }
+export function showWorldAsk() {
   const n = me(); S.G.mpause = true;
-  S.M = { id: 'ev', tab: null, ev: { title: win ? 'Victory!' : 'Your nation has fallen', html: `<div class="card">${win ? `${n.name} now controls ${Math.round(S.P.filter((p) => p.owner === S.G.me).length / S.P.length * 100)}% of the world. You can keep playing.` : `${n.name} has been wiped off the map.`}</div>`, btns: win ? [['cont', 'Keep playing', 'or'], ['new', 'New game']] : [['new', 'Choose another nation', 'or']], e: { type: 'end' } } };
-  renderModal(); win ? SFX.peace() : SFX.deny();
+  S.M = { id: 'ev', tab: null, ev: { title: 'Start a new game?', html: `<div class="card"><b>${n.name}</b> now controls the entire world.</div><div class="sm dim" style="margin-top:8px">The game does not end on its own. Choose Yes to start a new game, or No to keep playing.</div>`, btns: [['yes', 'Yes', 'or'], ['no', 'No', 'ghost']], e: { type: 'world' } } };
+  renderModal(); SFX.peace();
+}
+export function showTakeover(n, k) {
+  const G = S.G;
+  const fac = (IDEOS[k] && IDEOS[k].name) || 'A rival faction';
+  G.mpause = true;
+  G.banned = G.banned || [];
+  if (!G.banned.includes(G.me)) G.banned.push(G.me);
+  if (S.NA[G.me]) { S.NA[G.me].gov = k; S.NA[G.me].ai = true; }
+  G.repick = true;
+  const others = S.NA.filter((x) => x.alive && !x.spare && !G.banned.includes(x.id));
+  S.M = { id: 'ev', tab: null, ev: { title: 'You lost this country', html: `<div class="card"><b>${fac}</b> has taken over <b>${n.name}</b>. You lose this country for the rest of this game.</div><div class="sm dim" style="margin-top:8px">Pick another country to keep playing, or restart.</div>`, btns: others.length ? [['pick', 'Pick a new country', 'or'], ['new', 'Restart', 'ghost']] : [['new', 'Restart', 'or']], e: { type: 'takeover' } } };
+  renderModal(); SFX.deny();
 }
 export function showNukeEnd(by, target) {
   const G = S.G; G.mpause = true;
@@ -105,9 +121,14 @@ function evButton(v) {
   closeModal(true); G.mpause = false;
   if (!e) return checkEvents();
   if (e.type === 'end') { if (v === 'new') { document.body.classList.remove('nuked'); S.ui.toPick(); } return; }
+  if (e.type === 'world') { if (v === 'yes') S.ui.toPick(); return; }
+  if (e.type === 'takeover') { if (v === 'new') S.ui.toPick(); else if (v === 'pick') { S.G.repick = true; openModal('pickl'); } return; }
+  if (e.type === 'aid') return;
+  if (e.type === 'warc' && v !== 'yes') S.G.pendingWar = null;
   if (e.type === 'warc' && v === 'yes') {
     if (!spend(me(), WAR_PP)) { toast('Not enough political power.'); return; }
     declareWar(G.me, e.target, false, null, { betray: e.kind === 'ally', brokeNap: e.kind === 'nap' });
+    afterWarDeclared();
   }
   if (e.type === 'nuke' && v === 'yes') { SFX.explode(); launchNuke(G.me, e.target); return; }
   if (e.type === 'story') { const [h, g] = storyPick(e, v); toast(h, g); checkEvents(); hudUpdate(); return; }
@@ -122,12 +143,12 @@ function evButton(v) {
 
 function tryWar(t) {
   const chk = warCheck(S.G.me, t);
-  if (!chk.ok) { toast(chk.reason); SFX.deny(); return; }
+  if (!chk.ok) { toast(chk.reason); SFX.deny(); S.G.pendingWar = null; return; }
   if (chk.confirm) {
     S.M = { id: 'ev', tab: null, ev: { title: chk.confirm === 'ally' ? 'Attack an ally?' : 'Break a pact?', html: `<div class="confirm">${chk.reason}</div><div class="dim">This costs ${WAR_PP} political power.</div>`, btns: [['yes', chk.confirm === 'ally' ? 'Betray and declare war' : 'Break the pact and declare war', 'rd'], ['no', 'Cancel']], e: { type: 'warc', target: t, kind: chk.confirm } } };
     S.G.mpause = true; renderModal(); return;
   }
-  spend(me(), WAR_PP); declareWar(S.G.me, t); closeModal(); hudUpdate();
+  spend(me(), WAR_PP); declareWar(S.G.me, t); closeModal(); afterWarDeclared(); hudUpdate();
 }
 function askNuke() {
   const t = dipTarget();
@@ -148,10 +169,10 @@ export function modeTap(pid) {
   return true;
 }
 
-export function selectProv(pid) { S.G.sel = pid; S.G.selA = null; S.G.selShip = null; makeHighlight(pid); selUpdate(true); }
+export function selectProv(pid) { S.G.sel = pid; S.G.selA = null; S.G.selShip = null; S.G.buildOpen = false; makeHighlight(pid); selUpdate(true); }
 export function selectArmies(list) { S.G.selA = list; S.G.sel = null; S.G.selShip = null; S.G.mode = null; makeHighlight(null); selUpdate(true); }
 export function selectShip(s) { S.G.selShip = s; S.G.selA = null; S.G.sel = s.at; S.G.mode = null; makeHighlight(s.at); selUpdate(true); }
-export function clearSel() { const G = S.G; G.sel = null; G.selA = null; G.selShip = null; G.mode = null; makeHighlight(null); selUpdate(true); }
+export function clearSel() { const G = S.G; G.sel = null; G.selA = null; G.selShip = null; G.mode = null; G.buildOpen = false; makeHighlight(null); selUpdate(true); }
 
 export function selUpdate() {
   const el = $('#sel'), G = S.G; if (!el) return;
@@ -178,16 +199,13 @@ export function selUpdate() {
     return;
   }
   if (G.sel == null) { el.classList.add('hide'); return; }
-  const p = S.P[G.sel], owner = S.NA[p.owner], ctrl = S.NA[p.ctrl];
-  const mine = p.ctrl === G.me && p.owner === G.me, hostile = G.wars.some((w) => (w.a === G.me && w.b === p.ctrl) || (w.b === G.me && w.a === p.ctrl));
-  const here = G.armies.filter((x) => x.o === G.me && x.at === p.id);
-  el.innerHTML = `<h3>${p.name}</h3><div class="sub">${p.terr}${p.port ? ' · Port' : ''}${p.cap ? ' · Capital' : ''}${p.ruin ? ' · <span class="neg">damaged</span>' : ''} · ${owner.name}${p.ctrl !== p.owner ? ` (occupied by ${ctrl.name})` : ''}</div>
-    <div class="btns">${mine ? btn(`Recruit 3 · ${fmtCost(3)}`, 'rec', 3, 'or') : ''}${here.length ? btn('Select armies', 'selhere') : ''}${hostile ? btn('Missile strike here', 'mslhere', p.id, 'rd') : ''}${mine ? btn('Air base here', 'basehere', p.id, 'ghost') : ''}
-      ${btn('Country info', 'info', p.owner)}${p.owner !== G.me ? btn('Diplomacy', 'dip', p.owner) : ''}${btn('Close', 'desel', null, 'ghost')}</div>`;
+  const p = S.P[G.sel];
+  el.classList.toggle('build', !!(G.buildOpen && p.ctrl === G.me && p.owner === G.me));
+  el.innerHTML = provinceHTML(p);
 }
 const fmtCost = (k) => { const v = k * me().recCost; return v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'B' : '$' + Math.round(v) + 'M'; };
 
-const ALL = { ...ecoActs, ...polActs, ...milActs, ...dipActs, ...infActs, ...moreActs, ...mkActs };
+const ALL = { ...ecoActs, ...polActs, ...milActs, ...dipActs, ...infActs, ...moreActs, ...mkActs, ...provActs };
 export function actAll(a, v, el) {
   const G = S.G;
   switch (a) {
@@ -202,6 +220,7 @@ export function actAll(a, v, el) {
     case 'info': closeModal(true); openModal('inf', 'pol', { nid: +v }); return;
     case 'showc': closeModal(); focusNation(+v, 0.6); return;
     case 'pickn':
+      if (G.repick) { closeModal(true); G.mpause = false; S.ui.takeCountry(+v); return; }
       if (G.phase === 'pick' || (S.M && S.M.id === 'pickl')) { closeModal(true); G.mpause = false; S.ui.pickNation(+v, true); return; }
       G.dipN = +v; if (S.M && S.M.id === 'dip') { S.M.tab = 'sel'; renderModal(); } else { closeModal(true); openModal('dip', 'sel'); } return;
     case 'offerp': {
@@ -229,6 +248,16 @@ export function actAll(a, v, el) {
     }
     case 'split': { const a = G.selA[0]; if (a.str >= 2 && !a.path.length) { const h = Math.floor(a.str / 2); a.str -= h; selectArmies([spawn(a.o, a.at, h)]); SFX.click(); } return; }
     case 'stop': for (const a of G.selA) { a.path = []; a.p = 0; } selUpdate(); return;
+    case 'ninvade': {
+      const pid = +v, t = S.P[pid].ctrl;
+      if (maybeWar('invade', pid) === 'declare') tryWar(t);
+      selUpdate(); hudUpdate(); return;
+    }
+    case 'pushhere': {
+      const pid = +v, t = S.P[pid].ctrl;
+      if (maybeWar('push', pid) === 'declare') tryWar(t);
+      selUpdate(); hudUpdate(); return;
+    }
     case 'desel': clearSel(); return;
     case 'load': { const s = G.selShip, army = G.armies.find((x) => x.o === G.me && x.at === s.at && !x.path.length); if (s && army && loadArmy(s, army)) SFX.click(); else SFX.deny(); selUpdate(); return; }
     case 'unload': if (G.selShip && unloadShip(G.selShip)) SFX.click(); else SFX.deny(); selUpdate(); return;
@@ -236,6 +265,7 @@ export function actAll(a, v, el) {
       const f = ALL[a]; if (!f) return;
       const r = f(v, el);
       if (r !== 'norender' && S.M) renderModal();
+      if (G.sel != null) selUpdate();
       hudUpdate();
     }
   }

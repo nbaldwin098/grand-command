@@ -10,8 +10,11 @@ import { initPolitics, tickPolitics, recalcPolitics } from './politics.js';
 import { initNukes, tickNukes } from './nuclear.js';
 import { initAir, tickAir } from './airforce.js';
 import { initMissiles, tickMissiles } from './missiles.js';
-import { initMarket, tickMarket } from './market.js';
+import { initMarket, tickMarket, tickGoods } from './goods.js';
+import { initDev, devBonus } from './build.js';
 import { tickResearch } from './research.js';
+import { tickRebels } from './rebels.js';
+import { tickAid, storeGoods } from './aid.js';
 import { recalcMods, TBY } from './research.js';
 import { neighNations } from './map.js';
 import { aiThink, aiWar } from './ai.js';
@@ -38,14 +41,19 @@ export function newGame(me, opts = {}) {
     me, day: 0, tod: 0, speed: 1, spi: 1, paused: false, mpause: false,
     armies: [], ships: [], wars: [], aid: 1, sid: 1,
     sel: null, selA: null, selShip: null, events: [], news: [],
-    stats: { captured: 0, lost: 0 }, acc: 0, over: false, won: false,
+    stats: { captured: 0, lost: 0 }, acc: 0, over: false, won: false, worldAsk: false, banned: [], aidCd: {}, aidPlayerOn: 0,
     dirty: true, fdirty: true, labelsDirty: true, pending: [], flash: [],
     phase: 'play', dipN: null, msg: '',
   };
   S.G = G;
-  S.P.forEach((p) => { p.owner = p.c; p.ctrl = p.c; p.occ = 0; p.prog = 0; p.progBy = -1; p.fall = 0; });
+  S.P.forEach((p) => { p.owner = p.c; p.ctrl = p.c; p.occ = 0; p.prog = 0; p.progBy = -1; p.fall = 0; p.unrest = 0; p.dev = 0; p.fort = 0; p.coastDef = 0; p.mslDef = 0; });
   S.ATW.fill(0); S.NAP.fill(0); S.TRD.fill(0); S.SAN.fill(0);
   for (const n of S.NA) {
+    n.rebelDays = 0; n.store = { oil: 0, food: 0, com: 0 };
+    if (n.spare) {
+      n.absent = true; n.alive = false; n.name = 'Rebel force'; n.iso = 'RBL'; n.pop = 0; n.gdp = 0; n.cap = -1; n.al = -1; n.ai = true;
+      continue;
+    }
     n.alive = !n.absent;
     n.treasury = n.daily * 0.3 * 25;
     n.pp = 120;
@@ -84,7 +92,7 @@ export function newGame(me, opts = {}) {
   }
   if (!ZERO) seedNavies();
   G.votes = []; G.justify = [];
-  initNukes(); initAir(); initMissiles(); initMarket();
+  initNukes(); initAir(); initMissiles(); initMarket(); initDev();
   for (const n of S.NA) if (n.alive) { econ(n); n.growth = n.eq.growth; n.jobless = n.eq.jobless; n.infl = n.eq.infl; }
   if (!opts.quiet && !ZERO) {
     let tries = 0, made = 0;
@@ -111,22 +119,19 @@ export function dayTick() {
   for (const n of NA) {
     if (!n.alive) continue;
     tickEconomy(n);
+    tickGoods(n); storeGoods(n); n.treasury += n.sellD || 0; n.netD += n.sellD || 0;
     if (n.autoRec >= 1 && n.cap >= 0 && P[n.cap].ctrl === n.id) { const k2 = Math.floor(n.autoRec); n.autoRec -= k2; addTroops(n.id, n.cap, k2); }
     const pmsg = tickPolitics(n);
     if (pmsg && n.id === G.me) S.onToast && S.onToast(pmsg);
+    const rmsg = tickRebels(n);
+    if (rmsg) S.onNews && S.onNews(rmsg);
     if (n.defD > 0 && n.def > 100 && n.army < n.A0 * 1.6 && n.cap >= 0 && P[n.cap].ctrl === n.id) n.autoRec = (n.autoRec || 0) + (n.def - 100) * 0.0004 * n.A0 / 10;
     const done = tickResearch(n);
     if (done && n.id === G.me) { S.onNews && S.onNews(`Research complete: <b>${done.name}</b>`); SFX.ok(); }
   }
-  // Parliament votes on budget changes
-  for (const v of G.votes.slice()) {
-    if (G.day < v.day) continue;
-    G.votes.splice(G.votes.indexOf(v), 1);
-    const n = NA[v.o]; if (!n.alive) continue;
-    const pass = S.R() * 100 < v.yes;
-    if (pass) setTarget(n, v.k, v.val);
-    if (v.o === G.me) S.onToast && S.onToast(`Parliament ${pass ? 'passed' : 'rejected'} the ${v.k === 'tax' ? 'tax' : v.k === 'intr' ? 'interest rate' : v.k} change (${Math.round(v.yes)}% expected yes).`, pass);
-  }
+  tickAid();
+  // Leftover delayed votes from older saves are dropped — votes are instant now.
+  G.votes = [];
   // War justifications
   for (const j of G.justify.slice()) {
     if (G.day < j.day) continue;
@@ -139,6 +144,7 @@ export function dayTick() {
   tickEvents();
   if (G.day % 30 === 0 && G.me >= 0) saveGame();
   combat(); occupy(); seaCombat();
+  for (const p of S.P) if (p.unrest) p.unrest = Math.max(0, p.unrest - 0.8);
   if (G.me >= 0 && G.armies.some((a) => a.o === G.me && a.fight > 0)) SFX.battle();
   for (const w of G.wars) updateWar(w);
   for (const w of G.wars.slice()) aiWar(w);
@@ -165,9 +171,13 @@ export function dayTick() {
 export function checkEnd() {
   const G = S.G; if (G.over) return;
   const me = S.NA[G.me];
-  if (!S.P.some((p) => p.owner === G.me)) { me.alive = false; G.over = 'lost'; S.onEnd && S.onEnd(false); }
+  // Never-ending: only ask to start a new game when the player owns every province.
   const tot = S.P.length, mine = S.P.filter((p) => p.owner === G.me).length;
-  if (!G.won && mine / tot >= 0.3) { G.won = true; S.onEnd && S.onEnd(true); }
+  if (tot && mine === tot) {
+    if (!G.worldAsk) { G.worldAsk = true; S.onWorldAsk && S.onWorldAsk(); }
+  } else {
+    G.worldAsk = false;
+  }
 }
 
 export function stepDay() {

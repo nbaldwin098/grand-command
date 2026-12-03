@@ -11,6 +11,7 @@ import { neighNations } from '../../map.js';
 import { nukeStatus, isNuclear } from '../../nuclear.js';
 import { hostChance, requestBase, BASE_PP } from '../../airforce.js';
 import { navRange } from '../../navy.js';
+import { sign } from '../../goods.js';
 import { dateStr } from '../../sim.js';
 import { me, card, sect, btn, ppBtn, flag, kv, natCard, ciHead, spend } from '../widgets.js';
 import { toast } from '../hud.js';
@@ -84,6 +85,7 @@ function selTab() {
     + `<div class="btns col">${warButton(t)}${justifyBtn(t)}
       ${ppBtn('Invite to alliance', 40, 'ally', t, 'gb')}
       ${ppBtn('Non-aggression pact', 20, 'nap', t, 'gb')}
+      ${S.TRD[G.me * N + t] ? btn('End trade deal', 'untrade', t, 'ghost') : ppBtn('Sign trade deal', 15, 'trade', t, 'gb')}
       ${hosted ? btn('Close your air base there', 'closebase', t, 'ghost') : ppBtn(`Ask to host your air base (${ch}% chance)`, BASE_PP, 'askbase', t, 'gb')}
       ${S.SAN[G.me * N + t] ? btn('Lift sanctions', 'unsan', t, 'ghost') : ppBtn('Sanction', 20, 'sanction', t, 'rb')}
       ${btn('Country info', 'info', t, 'ghost')}</div>`;
@@ -125,4 +127,13 @@ export const dipActs = {
   unsan(v) { S.SAN[S.G.me * S.N + +v] = 0; },
   askbase(v) { res(requestBase(S.G.me, +v), `${S.NA[+v].name} agreed to host your air base.`); },
   closebase(v) { S.G.hosts = S.G.hosts.filter((h) => !(h.o === S.G.me && h.host === +v)); },
+  trade(v) {
+    const t = +v, N = S.N, G = S.G;
+    if (S.SAN[t * N + G.me] || S.SAN[G.me * N + t]) return toast('Sanctions block trade.');
+    if (atWar(G.me, t)) return toast('You cannot trade while at war.');
+    if (!spend(me(), 15)) return;
+    if ((S.OP[t * N + G.me] || 0) < -20) { toast(`${S.NA[t].name} refused.`); return; }
+    sign(G.me, t); SFX.ok(); toast(`Trade deal signed with ${S.NA[t].name}.`);
+  },
+  untrade(v) { S.TRD[S.G.me * S.N + +v] = S.TRD[+v * S.N + S.G.me] = 0; toast('Trade deal ended.'); },
 };

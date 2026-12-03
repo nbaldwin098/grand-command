@@ -156,7 +156,12 @@ export function expel() {
 export function makePeace(a, b, demands) {
   const w = warOf(a, b); if (!w) return;
   const winner = demands && demands.length ? S.P[demands[0]].ctrl : -1;
-  for (const pid of (demands || [])) { const p = S.P[pid]; p.owner = winner; p.ctrl = winner; p.occ = 0; (S.G.pdirty || (S.G.pdirty = new Set())).add(pid); }
+  for (const pid of (demands || [])) {
+    const p = S.P[pid]; p.owner = winner; p.ctrl = winner; p.occ = 0;
+    p.unrest = Math.max(p.unrest || 0, 55);
+    if (S.NA[winner]) S.NA[winner].unrest = Math.min(100, (S.NA[winner].unrest || 0) + 2);
+    (S.G.pdirty || (S.G.pdirty = new Set())).add(pid);
+  }
   for (const p of S.P) {
     if ((p.owner === a || p.owner === b) && p.ctrl !== p.owner && (p.ctrl === a || p.ctrl === b)) {
       p.ctrl = p.owner; p.occ = 0; (S.G.pdirty || (S.G.pdirty = new Set())).add(p.id);

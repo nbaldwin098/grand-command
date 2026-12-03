@@ -152,19 +152,36 @@ function finishWorld() {
     const i = BYN[m];
     if (i != null && !S.NA[i].absent) { S.ALS[ai].members.add(i); S.NA[i].al = ai; }
   }));
-  S.OP = new Float32Array(N * N);
+  // Spare slots so rebel breakaways don't resize relation matrices or break saves.
+  for (let i = 0; i < 16; i++) {
+    S.NA.push({
+      id: S.NA.length, name: 'Rebel force', iso: 'RBL', col: [80, 40, 40], hex: '#502828',
+      pop: 0, gdp: 0, gpc: 2000, A0: 2, daily: 1, pop0: 0, gdp0: 0,
+      alive: false, absent: true, spare: true, cap: -1, treasury: 0, pp: 0,
+      tax: 20, intr: 5, def: 40, infra: 30, emp: 40,
+      unrest: 40, growth: 1, jobless: 15, infl: 5, gi: 1,
+      mod: { inc: 0, pp: 0, res: 0, atk: 0, def: 0, spd: 0, sea: 0, unrest: 0, eco: 0 },
+      rp: 0, slots: [null, null], techs: {}, al: -1, aggr: 1.2, cont: '',
+      incD: 0, costD: 0, netD: 0, upD: 0, recCost: 1, rpD: 0, casualties: 0, navyCost: 0,
+      free: 20, ideo: 'Anarchy', hist: { str: [], man: [] }, leader: 'Rebel council', title: 'Commander',
+      former: '', popG: 0, upDiv: 1,
+    });
+  }
+  S.N = S.NA.length;
+  const Nrel = S.N;
+  S.OP = new Float32Array(Nrel * Nrel);
   const rr = rng(777);
-  for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+  for (let a = 0; a < Nrel; a++) for (let b = 0; b < Nrel; b++) {
     if (a === b) continue;
     let v = (rr() - 0.5) * 40;
     if (S.NA[a].cont === S.NA[b].cont) v += 6;
     if (S.NA[a].al >= 0 && S.NA[a].al === S.NA[b].al) v += 45;
-    S.OP[a * N + b] = v;
+    S.OP[a * Nrel + b] = v;
   }
-  S.ATW = new Uint8Array(N * N);
-  S.NAP = new Uint8Array(N * N);
-  S.TRD = new Uint8Array(N * N);
-  S.SAN = new Uint8Array(N * N);
+  S.ATW = new Uint8Array(Nrel * Nrel);
+  S.NAP = new Uint8Array(Nrel * Nrel);
+  S.TRD = new Uint8Array(Nrel * Nrel);
+  S.SAN = new Uint8Array(Nrel * Nrel);
 }
 
 export async function buildWorld() {

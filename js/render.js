@@ -30,18 +30,40 @@ export function initColors() {
   bakeWater();
 }
 
-// Saturated, flat country colours (World Command look). Cached per nation colour.
-function satCol(n) {
+// World Command palette: muted, dark, distinct. No neon, no white ice.
+function rgbHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hslRgb(h, s, l) {
+  const f = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  if (!s) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255];
+}
+function muteCol(c) {
+  let [h, s, l] = rgbHsl(c[0], c[1], c[2]);
+  if (s < 0.08 || l > 0.78) { h = 0.55; s = 0.14; l = 0.40; } // Greenland-style whites → muted ice blue-grey
+  else { s = clamp(s * 0.82, 0.30, 0.68); l = clamp(l * 0.78, 0.20, 0.44); }
+  return hslRgb(h, s, l);
+}
+function mapCol(n) {
   if (n._csk === n.hex) return n._cs;
-  const c = n.col, m = (c[0] + c[1] + c[2]) / 3;
-  n._cs = c.map((x) => clamp(m + (x - m) * 1.35 + 6, 0, 255)); n._csk = n.hex;
+  n._cs = muteCol(n.col); n._csk = n.hex;
   return n._cs;
 }
 function setProvColor(id) {
-  const p = S.P[id], c = satCol(S.NA[p.ctrl]), v = 0.965 + 0.07 * hash('p' + id);
+  const p = S.P[id], c = mapCol(S.NA[p.ctrl]), v = 0.97 + 0.06 * hash('p' + id);
   const f = (k) => pack(c[0] * v * k, c[1] * v * k, c[2] * v * k);
-  pc[id] = f(1); pcD[id] = f(0.26); pcS[id] = f(0.8); pcC[id] = f(0.34);
-  const o = satCol(S.NA[p.owner]);
+  pc[id] = f(1);
+  pcD[id] = pack(10, 12, 16);           // thick near-black country borders
+  pcS[id] = f(0.78);                    // thin province lines
+  pcC[id] = pack(8, 14, 24);            // dark navy coast, no light halo
+  const o = mapCol(S.NA[p.owner]);
   pcO[id] = pack(o[0] * v * 0.75, o[1] * v * 0.75, o[2] * v * 0.75);
   pctrl[id] = p.ctrl; pocc[id] = p.ctrl !== p.owner ? 1 : 0;
 }
@@ -186,24 +208,44 @@ export const s2w = (x, y) => [(x - S.VW / 2) / S.cam.s + S.cam.x, (y - S.VH / 2)
 export function uiPad() {
   return { l: S.VW < 760 ? 58 : 64, t: S.VH < 460 ? 10 : 50, b: S.VW < 760 ? (S.VH > S.VW ? 90 : 56) : 62 };
 }
+export function worldS() {
+  const pd = uiPad();
+  return Math.min((S.VW - pd.l) / (S.X1 - S.X0), (S.VH - pd.t - pd.b) / (S.Y1 - S.Y0));
+}
+// In play, you cannot pinch out to a postage-stamp world, especially on a tall phone.
+export function playMin() {
+  return worldS() * (S.VH > S.VW ? 3.4 : 2.2);
+}
 export function worldFit() {
   const pd = uiPad(), cam = S.cam;
-  const s = Math.min((S.VW - pd.l) / (S.X1 - S.X0), (S.VH - pd.t - pd.b) / (S.Y1 - S.Y0));
-  cam.min = s * 0.9; cam.s = s;
+  const s = worldS();
+  cam.min = (S.G && S.G.phase === 'play') ? playMin() : s * 0.9;
+  cam.s = s;
   cam.x = (S.X0 + S.X1) / 2 - (pd.l / 2) / s;
   cam.y = (S.Y0 + S.Y1) / 2 + ((pd.b - pd.t) / 2) / s;
 }
-export function focusNation(ni, zoomK = 0.62) {
+export function focusNation(ni, zoomK = 0.6) {
+  const n = S.NA[ni]; if (!n) return;
   const pr = S.P.filter((p) => p.c === ni); if (!pr.length) return;
-  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  // Zoom on the capital's region, ignoring far overseas holdings so Canada/Russia don't pull the camera out.
+  const cap = n.cap >= 0 ? S.P[n.cap] : pr[0];
+  const R2 = 420 * 420;
+  let a = cap.cx, b = cap.cy, c = cap.cx, d = cap.cy;
   for (const p of pr) {
-    a = Math.min(a, S.X0 + p.minx * CELL); b = Math.min(b, S.Y0 + p.miny * CELL);
-    c = Math.max(c, S.X0 + p.maxx * CELL); d = Math.max(d, S.Y0 + p.maxy * CELL);
+    const dx = p.cx - cap.cx, dy = p.cy - cap.cy;
+    if (dx * dx + dy * dy > R2) continue;
+    a = Math.min(a, p.cx); c = Math.max(c, p.cx);
+    b = Math.min(b, p.cy); d = Math.max(d, p.cy);
   }
-  const pd = uiPad(), bw = Math.max(60, c - a), bh = Math.max(60, d - b);
+  const pd = uiPad();
+  const bw = Math.min(520, Math.max(160, c - a + 80));
+  const bh = Math.min(400, Math.max(130, d - b + 80));
   let s = Math.min((S.VW - pd.l) * zoomK / bw, (S.VH - pd.t - pd.b) * zoomK / bh);
-  s = clamp(s, S.cam.min * 1.2, 3.2);
-  camTo((a + c) / 2 - (pd.l / 2) / s, (b + d) / 2 + ((pd.b - pd.t) / 2) / s, s);
+  S.cam.min = playMin();
+  s = clamp(s, S.cam.min, 3.6);
+  const x = (a + c) / 2 - (pd.l / 2) / s, y = (b + d) / 2 + ((pd.b - pd.t) / 2) / s;
+  S.cam.x = x; S.cam.y = y; S.cam.s = s; S.camT = null;
+  clampCam();
 }
 export function camTo(x, y, s) { S.camT = { x, y, s }; }
 export function clampCam() {
@@ -323,15 +365,11 @@ export function render(now) {
   c.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
   c.fillStyle = DEEP_HEX;
   c.fillRect(0, 0, S.VW, S.VH);
-  c.strokeStyle = 'rgba(140,170,230,.05)';
-  c.lineWidth = 1; c.beginPath();
-  for (let lo = -180; lo <= 180; lo += 15) { const x = w2s(lo * Math.PI / 180 * 796, 0)[0]; c.moveTo(x, 0); c.lineTo(x, S.VH); }
-  for (let la = -60; la <= 80; la += 15) { const y = w2s(0, proj(0, la)[1])[1]; c.moveTo(0, y); c.lineTo(S.VW, y); }
-  c.stroke();
   const sc = cam.s * CELL;
   const ox = (S.X0 - cam.x) * cam.s + S.VW / 2, oy = (S.Y0 - cam.y) * cam.s + S.VH / 2;
   drawWater(c, now, ox, oy, sc);
   c.imageSmoothingEnabled = sc < 1;
+  c.imageSmoothingQuality = 'low';
   c.drawImage(S.terrMap && S.terrCv ? S.terrCv : rc, ox, oy, S.GW * sc, S.GH * sc);
   if (G && G.wars.length) {
     c.save(); c.imageSmoothingEnabled = sc < 1;
@@ -350,19 +388,44 @@ export function render(now) {
   if (!G) return;
   S.hits.length = 0; S.shipHits.length = 0;
   c.textAlign = 'center'; c.textBaseline = 'middle';
+  const labs = [];
   for (const n of S.NA) {
     if (!n.alive) continue;
-    const co = S.CO[n.id], bw = (co.lb[2] - co.lb[0]) * cam.s;
-    if (bw < 46) continue;
-    const [px, py] = w2s(co.ax, co.ay);
-    if (px < -160 || py < -40 || px > S.VW + 160 || py > S.VH + 40) continue;
-    const fs = clamp(bw / (n.name.length * 0.6), 9, 34);
-    if (fs < 10 && n.id !== G.me) continue;
-    c.font = `900 ${fs | 0}px system-ui,sans-serif`;
-    c.lineJoin = 'round'; c.lineWidth = Math.max(3, fs / 4.5); c.strokeStyle = 'rgba(6,12,24,.85)';
-    c.fillStyle = n.id === G.me ? '#ffe9a8' : '#fff';
-    const ly = py - (cam.s > 0.6 ? 16 : 0);
-    c.strokeText(n.name, px, ly); c.fillText(n.name, px, ly);
+    const co = S.CO[n.id];
+    let aw, ah, ax, ay;
+    if (co && co.lb) {
+      aw = Math.max(8, (co.lb[2] - co.lb[0]) * cam.s); ah = Math.max(8, (co.lb[3] - co.lb[1]) * cam.s);
+      ax = co.ax; ay = co.ay;
+    } else {
+      const pr = S.P.filter((p) => p.owner === n.id);
+      if (!pr.length) continue;
+      const xs = pr.map((p) => p.cx), ys = pr.map((p) => p.cy);
+      aw = Math.max(8, (Math.max(...xs) - Math.min(...xs) + 20) * cam.s);
+      ah = Math.max(8, (Math.max(...ys) - Math.min(...ys) + 20) * cam.s);
+      ax = xs.reduce((s, v) => s + v, 0) / xs.length; ay = ys.reduce((s, v) => s + v, 0) / ys.length;
+    }
+    const area = aw * ah;
+    if (aw < 36 && n.id !== G.me) continue;
+    const [px, py] = w2s(ax, ay);
+    if (px < -140 || py < -30 || px > S.VW + 140 || py > S.VH + 30) continue;
+    const fs = clamp(Math.sqrt(area) / (n.name.length * 0.72 + 6), 8, 16);
+    if (fs < 9 && n.id !== G.me) continue;
+    labs.push({ n, px, py, fs, tw: n.name.length * fs * 0.54 + 8, th: fs + 6, area, me: n.id === G.me });
+  }
+  labs.sort((A, B) => B.area - A.area || (B.me - A.me));
+  const placed = [];
+  const hit = (A, B) => A[0] < B[2] && A[2] > B[0] && A[1] < B[3] && A[3] > B[1];
+  for (const L of labs) {
+    const box = [L.px - L.tw / 2, L.py - L.th / 2, L.px + L.tw / 2, L.py + L.th / 2];
+    if (placed.some((p) => hit(box, p))) {
+      if (!L.me) continue; // never cover a bigger country's label
+    }
+    placed.push(box);
+    c.font = `700 ${L.fs | 0}px system-ui,sans-serif`;
+    c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 3; c.shadowOffsetX = 0; c.shadowOffsetY = 1;
+    c.fillStyle = L.me ? '#ffe9a8' : 'rgba(255,255,255,.9)';
+    c.fillText(L.n.name, L.px, L.py);
+    c.shadowBlur = 0; c.shadowOffsetY = 0;
   }
   if (cam.s > 0.42) {
     c.font = '800 12px system-ui,sans-serif';
@@ -393,9 +456,8 @@ export function render(now) {
       const [px, py] = w2s(wx, wy);
       if (px < -30 || py < -30 || px > S.VW + 30 || py > S.VH + 30) continue;
       const mine = s.o === G.me, sel = G.selShip && G.selShip.id === s.id;
-      const war = G.wars.some((w) => w.a === s.o || w.b === s.o);
-      if (!mine && !war && !sel && cam.s < 0.9) continue;
-      if (small && !mine && !war && !sel) continue;
+      const war = G.wars.some((w) => (w.a === G.me && w.b === s.o) || (w.b === G.me && w.a === s.o));
+      if (!mine && !war && !sel) continue;
       if (s.fight > 0) {
         c.fillStyle = 'rgba(40,160,255,' + (0.3 + 0.3 * Math.sin(now / 90)) + ')';
         c.beginPath(); c.arc(px, py, 16, 0, 6.3); c.fill();
@@ -432,28 +494,20 @@ export function render(now) {
     const [px, py] = w2s(wx, wy);
     if (px < -30 || py < -30 || px > S.VW + 30 || py > S.VH + 30) continue;
     const mine = a.o === G.me, sel = G.selA && g.list.some((x) => G.selA.includes(x));
-    const war = G.wars.some((w) => w.a === a.o || w.b === a.o);
-    if (!mine && !war && !sel && cam.s < 0.9) continue;
-    if (small && !mine && !war && !sel) continue;
-    const idx = atPid.get(a.at) || 0; atPid.set(a.at, idx + 1);
+    const war = G.wars.some((w) => (w.a === G.me && w.b === a.o) || (w.b === G.me && w.a === a.o));
+    if (!mine && !war && !sel) continue;
+    const idx = atPid.get(a.at + ':' + a.o) || 0; atPid.set(a.at + ':' + a.o, idx + 1);
     const col = S.NA[a.o].hex;
-    const X = px + idx * (small ? 7 : 16), Y = py - (small ? 0 : 2) - idx * 3;
-    if (small) {
-      c.fillStyle = col; c.fillRect(X - 3, Y - 3, 7, 6);
-      c.lineWidth = 1; c.strokeStyle = '#000'; c.strokeRect(X - 3.5, Y - 3.5, 8, 7);
-      if (sel) { c.strokeStyle = '#fff'; c.strokeRect(X - 6, Y - 6, 13, 12); }
-      S.hits.push([X, Y, a, 12]); continue;
-    }
+    const X = px + (idx ? 8 * idx : 0), Y = py - idx * 4;
     a._gs = g.str; a._gf = g.fight;
-    const w = Math.max(26, String(Math.round(a._gs)).length * 9 + 14), h = 18;
-    if (a._gf > 0) { c.fillStyle = 'rgba(255,60,40,' + (0.35 + 0.3 * Math.sin(now / 90)) + ')'; c.beginPath(); c.arc(X, Y, 20, 0, 6.3); c.fill(); }
-    c.fillStyle = col; c.fillRect(X - w / 2, Y - h / 2, w, h);
+    const w = Math.max(18, String(Math.round(a._gs)).length * 7 + 10), h = 14;
+    if (a._gf > 0) { c.fillStyle = 'rgba(255,60,40,' + (0.35 + 0.3 * Math.sin(now / 90)) + ')'; c.beginPath(); c.arc(X, Y, 14, 0, 6.3); c.fill(); }
+    c.fillStyle = col; c.beginPath(); c.roundRect(X - w / 2, Y - h / 2, w, h, 3); c.fill();
     const lm = (S.NA[a.o].col[0] * 0.3 + S.NA[a.o].col[1] * 0.59 + S.NA[a.o].col[2] * 0.11) > 150;
-    c.lineWidth = 2; c.strokeStyle = sel ? '#fff' : '#000'; c.strokeRect(X - w / 2, Y - h / 2, w, h);
-    if (sel) { c.lineWidth = 2; c.strokeStyle = '#ffd23f'; c.strokeRect(X - w / 2 - 3, Y - h / 2 - 3, w + 6, h + 6); }
-    c.fillStyle = lm ? '#000' : '#fff'; c.font = '800 13px system-ui,sans-serif';
+    c.lineWidth = sel ? 2 : 1; c.strokeStyle = sel ? '#ffd23f' : '#000'; c.stroke();
+    c.fillStyle = lm ? '#000' : '#fff'; c.font = '800 10px system-ui,sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(a._gs), X, Y + 1);
-    S.hits.push([X, Y, a, Math.max(22, w / 2 + 6)]);
+    S.hits.push([X, Y, a, Math.max(16, w / 2 + 4)]);
   }
   if (G.selA) {
     for (const a of G.selA) {
@@ -494,12 +548,14 @@ function drawAir(c, now) {
   if (m && m.k === 'wing') { const r = airRange(S.NA[G.me]); for (const b of basesOf(G.me)) circ(S.P[b.pid].cx, S.P[b.pid].cy, r, 'rgba(94,200,255,A)'); }
   if (m && m.k === 'msl') for (const l of launchers(G.me)) circ(l.x, l.y, l.r, 'rgba(255,93,93,A)');
   if (m && m.k === 'base') for (const b of basesOf(G.me)) circ(S.P[b.pid].cx, S.P[b.pid].cy, 30, 'rgba(255,210,63,A)');
+  const airMode = m && m.k === 'wing';
   for (const w of G.wings || []) {
-    const mine = w.o === G.me, war = G.wars.some((x) => x.a === w.o || x.b === w.o);
-    if (!mine && !war) continue;
+    const mine = w.o === G.me, sel = m && m.k === 'wing' && m.w === w.id;
+    if (!airMode && !sel) continue;
+    const war = G.wars.some((x) => (x.a === G.me && x.b === w.o) || (x.b === G.me && x.a === w.o));
+    if (!mine && !war && !sel) continue;
     const [x, y] = w2s(w.x, w.y);
     if (x < -20 || y < -20 || x > S.VW + 20 || y > S.VH + 20) continue;
-    const sel = m && m.k === 'wing' && m.w === w.id;
     const tg = w.mission ? S.P[w.mission.pid] : null;
     const ang = tg ? Math.atan2(tg.cy - w.y, tg.cx - w.x) : -Math.PI / 2;
     c.save(); c.translate(x, y); c.rotate(ang + Math.PI / 2);

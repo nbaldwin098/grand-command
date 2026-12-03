@@ -121,6 +121,8 @@ export function fxHit(pid, big) { S.fxList.push({ pid, t: 0, big: big ? 1 : 0 })
 export function setCtrl(p, who) {
   const prev = p.ctrl, G = S.G, NA = S.NA, me = G.me;
   p.ctrl = who; p.occ = p.owner !== who ? 1 : 0;
+  if (p.owner !== who) p.unrest = Math.max(p.unrest || 0, 45);
+  else p.unrest = Math.max(0, (p.unrest || 0) * 0.4);
   G.dirty = true; G.fdirty = true; G.labelsDirty = true;
   G.pdirty = G.pdirty || new Set(); G.pdirty.add(p.id);
   if (who === me && p.owner !== me) G.stats.captured++;
@@ -151,7 +153,8 @@ export function combat() {
       const base = a.str * 0.12 * (1 + m.atk + airBonus(a.o, pid)) * (0.75 + R() * 0.5);
       for (const b of foes) {
         const mb = NA[b.o].mod, share = b.str / tot;
-        const dm = base * share * (isDef ? 1.1 : 1) / (1 + (allied(b.o, p.ctrl) ? mb.def + 0.15 : mb.def));
+        const hold = allied(b.o, p.ctrl) ? (p.fort || 0) * 0.08 + (p.coastDef || 0) * 0.1 : 0;
+        const dm = base * share * (isDef ? 1.1 : 1) / (1 + (allied(b.o, p.ctrl) ? mb.def + 0.15 : mb.def) + hold);
         dmg.set(b, (dmg.get(b) || 0) + dm);
       }
       a.fight = 1;
